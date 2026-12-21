@@ -8,6 +8,7 @@ export interface Settings {
   accent: string;
   tema: 'sistem' | 'terang' | 'gelap';
   sudahSambut: boolean; // layar sambutan sudah dilewati
+  warnaLogo?: boolean; // sudah dipindah ke warna logo
   lastBackup?: number; // cadangan terakhir (manual atau Drive)
   driveTerhubung: boolean;
   driveEmail: string;
@@ -15,10 +16,10 @@ export interface Settings {
   driveTerakhir?: number;
 }
 
-export const AKSEN = ['#1D4ED8', '#0F766E', '#7C3AED', '#C2410C'];
+import { AKSEN_BAWAAN } from './warna';
 
 const DEFAULTS: Settings = {
-  nama: '', usaha: '', hp: '', siklus: 14, accent: AKSEN[0],
+  nama: '', usaha: '', hp: '', siklus: 14, accent: AKSEN_BAWAAN,
   tema: 'sistem', sudahSambut: false,
   driveTerhubung: false, driveEmail: '',
 };
@@ -29,6 +30,8 @@ function baca(): Settings {
   try {
     const simpan = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
     const s = { ...DEFAULTS, ...simpan };
+    // Warna bawaan lama (biru) diganti warna logo, sekali saja.
+    if (!simpan.warnaLogo) { if (!simpan.accent || simpan.accent === '#1D4ED8') s.accent = AKSEN_BAWAAN; s.warnaLogo = true; }
     return s;
   } catch {
     return { ...DEFAULTS };

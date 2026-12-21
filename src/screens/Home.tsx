@@ -80,7 +80,12 @@ export default function Home() {
         </Kosong>
       ) : (
         <>
-          <section className="flex flex-col gap-3 rounded-[20px] bg-accent p-4 text-white">
+          <section className="relative flex flex-col gap-3 overflow-hidden rounded-[20px] p-4 text-white"
+            style={{ background: 'linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 62%, black))' }}>
+            {/* garis lengkung jingga, mengikuti logo */}
+            <svg aria-hidden="true" viewBox="0 0 200 60" preserveAspectRatio="none" className="pointer-events-none absolute -bottom-1 right-0 h-14 w-3/4 opacity-80">
+              <path d="M0 52 C 70 44, 140 34, 196 6" fill="none" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
+            </svg>
             <div className="flex flex-col gap-0.5">
               <p className="text-[13px] font-semibold">Perkiraan tagihan hari ini · {hari.length} toko</p>
               <p className="text-[30px] font-extrabold tracking-[-0.02em]">{rp(tagihanHari)}</p>

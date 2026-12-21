@@ -45,8 +45,8 @@ export default function App() {
     const r = document.documentElement;
     r.classList.toggle('gelap', gelap);
     // aksen dilunakkan di mode gelap supaya teks aksen tetap terbaca
-    r.style.setProperty('--accent', gelap ? `color-mix(in srgb, ${s.accent} 72%, white)` : s.accent);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', gelap ? '#0B1220' : '#F4F6F8');
+    r.style.setProperty('--accent', gelap ? `color-mix(in srgb, ${s.accent} 85%, white)` : s.accent);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', gelap ? '#0E0E11' : '#F4F6F8');
   }, [s.accent, gelap]);
 
   useEffect(() => { mulaiDrive(); void pulihkanStatusRekam(); }, []);

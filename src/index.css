@@ -38,10 +38,10 @@
   color: var(--c-ink);
 }
 :root.gelap {
-  --c-ink: #F1F5F9; --c-on-ink: #0F172A; --c-sub: #CBD5E1; --c-mute: #94A3B8;
-  --c-surface: #0B1220; --c-card: #172033; --c-line: #263248; --c-line2: #1E293B; --c-edge: #3B4A63; --c-field: #111A2B;
+  --c-ink: #F4F4F5; --c-on-ink: #18181B; --c-sub: #D4D4D8; --c-mute: #A1A1AA;
+  --c-surface: #0E0E11; --c-card: #1B1B20; --c-line: #2C2C33; --c-line2: #232329; --c-edge: #45454F; --c-field: #151519;
   --c-ok-soft: #14532D; --c-ok-ink: #BBF7D0; --c-warn-soft: #422006; --c-warn-ink: #FDE68A; --c-warn-line: #854D0E;
-  --c-bad-soft: #450A0A; --c-bad-ink: #FECACA; --c-map: #1E293B; --c-hint: #94A3B8;
+  --c-bad-soft: #450A0A; --c-bad-ink: #FECACA; --c-map: #27272A; --c-hint: #A1A1AA;
   color-scheme: dark;
 }
 :root.gelap .terang {
@@ -51,7 +51,10 @@
   --c-bad-soft: #FEE2E2; --c-bad-ink: #991B1B;
 }
 
-:root { --accent: #1D4ED8; }
+:root { --accent: #9F1239; }
+/* Mode gelap: aksen dipakai sebagai latar tombol (tulisan putih) dan sebagai teks di latar gelap.
+   Untuk teks, aksen dibuat lebih terang supaya terbaca. */
+:root.gelap .text-accent { color: color-mix(in srgb, var(--accent) 62%, white); }
 
 html, body, #root { height: 100%; }
 body {

@@ -2,10 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, ekspor, hapusSemua, impor, isiDataContoh } from '../lib/db';
 import { rp } from '../lib/format';
-import { AKSEN, setSettings, useSettings } from '../lib/settings';
+import { setSettings, useSettings } from '../lib/settings';
+import { amankanWarna, namaWarna, PALET } from '../lib/warna';
 import { bagikanBerkas, bukaBerkas } from '../lib/perangkat';
 import { usePosisi } from '../lib/posisi';
-import { Field, inputCls, Kartu, TombolKedua, TombolUtama } from '../components/ui';
+import { Field, Icon, inputCls, Kartu, TombolKedua, TombolUtama } from '../components/ui';
 import { cadangkanKeDriveSekarang, daftarCadanganDrive, driveBisa, driveTersedia, hubungkanDrive, pulihkanDariDrive, putuskanDrive, siapkanDrive, useDrive, type BerkasCadangan } from '../lib/drive';
 
 const Bagian = ({ judul, children, cat }: { judul: string; children: ReactNode; cat?: string }) => (
@@ -27,6 +28,7 @@ export default function Akun() {
   const nToko = useLiveQuery(() => db.toko.count(), []);
   const [baru, setBaru] = useState({ nama: '', harga: '' });
   const [info, setInfo] = useState('');
+  const [geser, setGeser] = useState(false);
   const drv = useDrive();
   const [daftarDrive, setDaftarDrive] = useState<BerkasCadangan[] | null>(null);
   useEffect(() => { if (driveTersedia()) void siapkanDrive(); }, []);
@@ -60,12 +62,26 @@ export default function Akun() {
       </Bagian>
 
       <Bagian judul="Warna aplikasi">
-        <div className="flex gap-3">
-          {AKSEN.map((c) => (
-            <button key={c} type="button" aria-label={`Warna ${c}`} aria-pressed={s.accent === c} onClick={() => setSettings({ accent: c })}
-              className="size-11 rounded-full border-4 border-card" style={{ background: c, boxShadow: s.accent === c ? `0 0 0 3px ${c}` : '0 0 0 1px #CBD5E1' }} />
-          ))}
+        <div className="grid grid-cols-6 gap-2.5" role="radiogroup" aria-label="Warna aplikasi">
+          {PALET.map((p) => {
+            const pilih = s.accent.toLowerCase() === p.warna.toLowerCase();
+            return (
+              <button key={p.warna} type="button" role="radio" aria-checked={pilih} aria-label={p.nama} title={p.nama} onClick={() => { setSettings({ accent: p.warna }); setGeser(false); }}
+                className="flex aspect-square items-center justify-center rounded-full border-0 text-white"
+                style={{ background: p.warna, boxShadow: pilih ? `0 0 0 3px var(--c-card), 0 0 0 5px ${p.warna}` : undefined }}>
+                {pilih && <Icon n="check" s={18} w={3} />}
+              </button>
+            );
+          })}
         </div>
+        <label className="flex h-12 items-center gap-3 rounded-xl border border-edge px-3">
+          <input type="color" value={s.accent} aria-label="Pilih warna sendiri"
+            onChange={(e) => { const aman = amankanWarna(e.target.value); setGeser(aman.toLowerCase() !== e.target.value.toLowerCase()); setSettings({ accent: aman }); }}
+            className="size-8 flex-none cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+          <span className="text-[14px] font-bold">Pilih warna sendiri</span>
+        </label>
+        <p className="text-[13px] text-sub">Dipakai: <b className="text-accent">{namaWarna(s.accent) ?? 'Warna sendiri'}</b>{namaWarna(s.accent) === 'Marun Ider' ? ' (warna logo)' : ''}</p>
+        {geser && <p className="text-[12.5px] text-sub">Warnanya sedikit digelapkan supaya tulisan putih di tombol tetap terbaca.</p>}
       </Bagian>
 
       <Bagian judul="Tampilan">
