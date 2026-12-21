@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hitungBayar, hitungKunjungan, type ItemHitung } from './hitung';
+import { hitungBayar, hitungKunjungan, statusNota, terapkanBayar, type ItemHitung } from './hitung';
 import { statusToko, telatHari } from './status';
-import { DAY, nomorNota, nomorWa, rp } from './format';
+import { akhirHari, DAY, nomorNota, nomorWa, rp } from './format';
 
 // Angka dari desain layar Kunjungan / Bayar / Nota
 const items: ItemHitung[] = [
@@ -79,5 +79,45 @@ describe('format', () => {
     expect(nomorNota(new Date(2026, 11, 21).getTime(), 1)).toBe('IDR-20261221-001');
     expect(nomorWa('0812-3456-789')).toBe('628123456789');
     expect(nomorWa('+62 812 3456 789')).toBe('628123456789');
+  });
+});
+
+describe('status nota', () => {
+  const k = { sisa: 300_000, dibayar: 63_500, tagihan: 178_500, piutangSebelum: 185_000 };
+  it('dicicil, lalu lunas setelah cicilan', () => {
+    expect(statusNota(k, 0, true)).toEqual({ status: 'dicicil', sisaKini: 300_000 });
+    expect(statusNota(k, 100_000, true)).toEqual({ status: 'dicicil', sisaKini: 200_000 });
+    expect(statusNota(k, 300_000, true).status).toBe('lunas');
+    expect(statusNota(k, 999_999, true).sisaKini).toBe(0);
+  });
+  it('belum dibayar sama sekali', () => {
+    expect(statusNota({ ...k, dibayar: 0, sisa: 363_500 }, 0, true).status).toBe('belum');
+  });
+  it('nota lama: sisa dibawa ke nota berikutnya, bukan "belum dibayar"', () => {
+    expect(statusNota({ ...k, dibayar: 0 }, 0, false).status).toBe('diteruskan');
+    expect(statusNota({ ...k, sisa: 0, dibayar: 363_500 }, 0, false).status).toBe('lunas');
+  });
+  it('titipan pertama / tanpa tagihan', () => {
+    expect(statusNota({ sisa: 0, dibayar: 0, tagihan: 0, piutangSebelum: 0 }, 0, true).status).toBe('tanpa');
+  });
+});
+
+describe('pembayaran susulan dan penilaian toko', () => {
+  const now = new Date(2026, 11, 21, 10).getTime();
+  const dasar = { kunjunganTerakhir: now - 3 * DAY, lakuTerakhir: 0.7, returTerakhir: 0 };
+  it('cicilan mengurangi piutang tapi jatuh tempo tetap; lunas menghapus jatuh tempo', () => {
+    const jt = now - 5 * DAY;
+    expect(terapkanBayar(300_000, jt, 100_000)).toEqual({ jumlah: 100_000, piutang: 200_000, jatuhTempo: jt });
+    const lunas = terapkanBayar(200_000, jt, 250_000);
+    expect(lunas).toEqual({ jumlah: 200_000, piutang: 0, jatuhTempo: undefined });
+    // toko yang tadinya telat 5 hari jadi lancar setelah lunas
+    expect(statusToko({ ...dasar, piutang: 200_000, jatuhTempo: jt }, now)).toBe('perhatian');
+    expect(statusToko({ ...dasar, piutang: lunas.piutang, jatuhTempo: lunas.jatuhTempo }, now)).toBe('lancar');
+  });
+  it('jatuh tempo pilihan sendiri dihitung sampai akhir hari itu', () => {
+    const hariIni = akhirHari(now);
+    expect(telatHari({ piutang: 1000, jatuhTempo: hariIni }, now)).toBe(0); // jatuh tempo hari ini: belum telat
+    expect(telatHari({ piutang: 1000, jatuhTempo: hariIni }, now + DAY)).toBe(1); // besoknya telat 1 hari
+    expect(statusToko({ ...dasar, piutang: 1000, jatuhTempo: akhirHari(now + 10 * DAY) }, now)).toBe('lancar'); // tempo diundur: tidak telat
   });
 });

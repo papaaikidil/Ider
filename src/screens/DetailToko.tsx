@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../lib/db';
+import { db, type Kunjungan } from '../lib/db';
+import { labelBayar, statusNota } from '../lib/hitung';
 import { hariPendek, jam, nomorWa, rp } from '../lib/format';
 import { labelStatus } from '../lib/status';
 import { useNav } from '../lib/nav';
@@ -11,6 +12,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
   const nav = useNav();
   const t = useLiveQuery(() => db.toko.get(tokoId), [tokoId]);
   const riwayat = useLiveQuery(() => db.kunjungan.where('tokoId').equals(tokoId).reverse().sortBy('waktu'), [tokoId]);
+  const bayarToko = useLiveQuery(() => db.bayar.where('tokoId').equals(tokoId).toArray(), [tokoId]);
   const foto = useBlobUrl(t?.foto);
   const [ubah, setUbah] = useState(false);
   const [f, setF] = useState({ nama: '', pemilik: '', hp: '', alamat: '', siklus: '' });
@@ -28,6 +30,12 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
     setUbah(false);
   };
 
+  /** Status bayar tiap nota, sama dengan yang tercetak di nota (riwayat urut terbaru dulu). */
+  const ringkasBayar = (k: Kunjungan, terbaru: boolean) => {
+    const cicil = (bayarToko ?? []).filter((b) => b.kunjunganId === k.id).reduce((a, b) => a + b.jumlah, 0);
+    const st = statusNota(k, cicil, terbaru);
+    return st.status === 'dicicil' || st.status === 'belum' ? `${labelBayar[st.status]}, sisa ${rp(st.sisaKini)}` : labelBayar[st.status];
+  };
   const linkCls = 'flex h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-card text-[13.5px] font-bold text-ink no-underline';
   return (
     <div className="flex h-full flex-col">
@@ -66,7 +74,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
             <div className="overflow-hidden rounded-2xl border border-line bg-card">
               {riwayat.map((k, i) => (
                 <button key={k.id} type="button" onClick={() => nav.buka({ n: 'nota', kunjunganId: k.id! })} className={`flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-3 text-left ${i ? 'border-t border-line2' : ''}`}>
-                  <div className="min-w-0"><p className="text-[14px] font-bold">{hariPendek(k.waktu)} · {jam(k.waktu)}</p><p className="truncate text-[12.5px] text-mute">{k.titipanAwal ? 'Titipan pertama' : `Tagihan ${rp(k.tagihan)} · dibayar ${rp(k.dibayar)}`}</p></div>
+                  <div className="min-w-0"><p className="text-[14px] font-bold">{hariPendek(k.waktu)} · {jam(k.waktu)}</p><p className="truncate text-[12.5px] text-mute">{k.titipanAwal ? 'Titipan pertama' : `Tagihan ${rp(k.tagihan)} · ${ringkasBayar(k, i === 0)}`}</p></div>
                   <span className="text-[12.5px] font-bold text-accent">Nota</span>
                 </button>
               ))}

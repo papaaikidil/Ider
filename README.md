@@ -88,6 +88,30 @@ Atur sekali (sekitar 10 menit, bisa dari HP tapi lebih nyaman di komputer):
 
 Client ID bukan rahasia, aman disimpan di repo.
 
+## Nota, pembayaran, dan jatuh tempo
+
+- Di layar Bayar: **Lunas / Dicicil / Belum dibayar**, metode tunai atau transfer, **jatuh tempo** sisa piutang (bawaan: jadwal kunjungan berikutnya; bisa 1 minggu, 1 bulan, atau tanggal bebas), **catatan di nota** (tercetak, dibaca pemilik toko), dan catatan pribadi (tidak tercetak).
+- Nota menampilkan label status, pembayaran saat kunjungan, setiap **cicilan susulan**, sisa piutang, jatuh tempo, dan catatan.
+- Setelah nota dibuat masih bisa: **Catat pembayaran** (sebagian atau lunasi), ubah **jatuh tempo**, ubah **catatan**, dan **batalkan** pembayaran yang salah catat. Pembayaran dan jatuh tempo hanya bisa diubah di nota terbaru toko, karena sisa nota lama sudah dibawa ke nota berikutnya.
+
+## Penilaian toko (wajib dijaga setiap pembaruan)
+
+Status toko (warna penanda dan label) dihitung di `src/lib/status.ts`:
+
+- **Prospek**: belum pernah ada kunjungan.
+- **Telat bayar**: piutang > 0 dan sudah lewat jatuh tempo. Jatuh tempo berlaku sampai akhir hari itu (23.59), jadi telat dihitung mulai besoknya.
+- **Bermasalah** (merah): telat > 14 hari, atau retur ≥ 30% pada kunjungan terakhir.
+- **Perhatian** (kuning): telat ≥ 1 hari, atau laku < 30% pada kunjungan terakhir.
+- **Lancar** (hijau): selain itu.
+
+Status nota (`statusNota` di `src/lib/hitung.ts`): Lunas, Dicicil, Belum dibayar, Sisa dibawa (nota lama yang sisanya sudah masuk nota berikutnya), atau Tidak ada tagihan. Cicilan mengurangi piutang toko; lunas menghapus jatuh tempo (toko tidak lagi dinilai telat); membatalkan pembayaran mengembalikan piutang dan jatuh tempo.
+
+Setiap fitur baru yang menyentuh kunjungan, stok, piutang, pembayaran, atau jatuh tempo wajib:
+
+1. memperbarui `piutang`, `jatuhTempo`, `kunjunganTerakhir`, `lakuTerakhir`, `returTerakhir` toko di **satu transaksi** database;
+2. menambah kasus uji di `src/lib/logic.test.ts` untuk perilaku barunya;
+3. lolos `npm test`. GitHub Actions menjalankan tes sebelum membangun web dan APK, jadi build gagal bila penilaian rusak.
+
 ## Titip ulang
 
 Di layar Bayar ada dua pilihan: **Sesuai yang laku** (isi lagi sebanyak yang terjual) atau **Atur sendiri** (jumlah per produk bebas, termasuk mulai menitip produk yang belum ada di toko itu, atau tidak mengisi lagi produk yang mau diganti). Barang bagus yang tersisa tetap di toko sampai laku; barang rusak atau kedaluwarsa dicatat di langkah Hitung barang.

@@ -54,7 +54,7 @@ export default function App() {
   const kembali = useCallback(() => {
     setTumpuk((t) => {
       const atas = t[t.length - 1];
-      if (atas.n === 'nota') return [{ n: 'home' }]; // nota selesai → kembali ke Hari ini, bukan ke layar hitung
+      if (atas.n === 'nota' && atas.baru) return [{ n: 'home' }]; // nota baru selesai → kembali ke Hari ini, bukan ke layar hitung
       return t.length > 1 ? t.slice(0, -1) : t;
     });
   }, []);
@@ -70,7 +70,7 @@ export default function App() {
   useEffect(() => {
     const h = Capp.addListener('backButton', () => {
       setTumpuk((t) => {
-        if (t.length > 1 || t[0].n !== 'home') return t[t.length - 1].n === 'nota' ? [{ n: 'home' }] : t.length > 1 ? t.slice(0, -1) : [{ n: 'home' }];
+        if (t.length > 1 || t[0].n !== 'home') { const a = t[t.length - 1]; return a.n === 'nota' && a.baru ? [{ n: 'home' }] : t.length > 1 ? t.slice(0, -1) : [{ n: 'home' }]; }
         void Capp.exitApp();
         return t;
       });
@@ -86,7 +86,7 @@ export default function App() {
     case 'akun': isi = <Akun />; break;
     case 'kunjungan': isi = <Kunjungan tokoId={layar.tokoId} />; break;
     case 'bayar': isi = <Bayar tokoId={layar.tokoId} items={layar.items} />; break;
-    case 'nota': isi = <Nota kunjunganId={layar.kunjunganId} />; break;
+    case 'nota': isi = <Nota key={layar.kunjunganId} kunjunganId={layar.kunjunganId} baru={layar.baru} />; break;
     case 'tokoBaru': isi = <TokoBaru />; break;
     case 'detailToko': isi = <DetailToko tokoId={layar.tokoId} />; break;
   }

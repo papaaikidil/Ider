@@ -47,3 +47,40 @@ export function hitungBayar(total: number, mode: ModeBayar, sebagian: number) {
   const dibayar = mode === 'lunas' ? total : mode === 'belum' ? 0 : Math.max(0, Math.min(sebagian, total));
   return { dibayar, sisa: total - dibayar };
 }
+
+/* ---------- Status pembayaran nota ---------- */
+
+export type StatusBayar = 'lunas' | 'dicicil' | 'belum' | 'diteruskan' | 'tanpa';
+
+export interface NotaBayarInput {
+  sisa: number; // sisa piutang setelah kunjungan itu
+  dibayar: number; // dibayar saat kunjungan
+  tagihan: number;
+  piutangSebelum: number;
+}
+
+/**
+ * Status pembayaran satu nota.
+ * - cicilan: jumlah pembayaran susulan yang dicatat pada nota ini
+ * - terbaru: nota ini kunjungan terakhir toko. Sisa nota lama sudah dibawa ke nota berikutnya ("diteruskan"),
+ *   jadi pembayaran susulan hanya dicatat di nota terbaru.
+ */
+export function statusNota(k: NotaBayarInput, cicilan: number, terbaru: boolean): { status: StatusBayar; sisaKini: number } {
+  const sisaKini = Math.max(0, k.sisa - cicilan);
+  if (k.tagihan + k.piutangSebelum <= 0) return { status: 'tanpa', sisaKini: 0 };
+  if (sisaKini <= 0) return { status: 'lunas', sisaKini: 0 };
+  if (!terbaru) return { status: 'diteruskan', sisaKini };
+  if (k.dibayar > 0 || cicilan > 0) return { status: 'dicicil', sisaKini };
+  return { status: 'belum', sisaKini };
+}
+
+export const labelBayar: Record<StatusBayar, string> = {
+  lunas: 'Lunas', dicicil: 'Dicicil', belum: 'Belum dibayar', diteruskan: 'Sisa dibawa ke nota berikutnya', tanpa: 'Tidak ada tagihan',
+};
+
+/** Efek pembayaran susulan pada piutang toko. Lunas menghapus jatuh tempo, supaya toko tidak dinilai telat. */
+export function terapkanBayar(piutang: number, jatuhTempo: number | undefined, jumlah: number): { jumlah: number; piutang: number; jatuhTempo?: number } {
+  const bayar = Math.max(0, Math.min(Math.round(jumlah), piutang));
+  const sisa = piutang - bayar;
+  return { jumlah: bayar, piutang: sisa, jatuhTempo: sisa > 0 ? jatuhTempo : undefined };
+}

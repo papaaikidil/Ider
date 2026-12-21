@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, simpanKunjungan } from '../lib/db';
 import { hitungBayar, hitungItem, hitungKunjungan, type ItemHitung, type ModeBayar } from '../lib/hitung';
-import { hariPendek, rp, DAY } from '../lib/format';
+import { akhirHari, rp, DAY } from '../lib/format';
 import { useNav } from '../lib/nav';
 import { getSettings } from '../lib/settings';
 import { Footer, HeaderBack, Icon, Kartu, Langkah, Stepper, TombolUtama } from '../components/ui';
 import { KolomCatatan } from '../components/Catatan';
 import { segarkanTokenDrive } from '../lib/drive';
+import { PilihTempo } from '../components/Tempo';
 
 export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHitung[] }) {
   const nav = useNav();
@@ -18,6 +19,8 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
   const [isiUlang, setIsiUlang] = useState(true); // true = isi ulang sesuai yang laku; false = atur sendiri
   const [titip, setTitip] = useState<Record<number, number>>({});
   const [catatan, setCatatan] = useState('');
+  const [catatanNota, setCatatanNota] = useState('');
+  const [tempoPilih, setTempoPilih] = useState<number>();
   const [proses, setProses] = useState(false);
   const [galat, setGalat] = useState('');
   const produk = useLiveQuery(() => db.produk.toArray(), []);
@@ -31,21 +34,22 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
   const h = hitungKunjungan(semua, isiUlang);
   const total = toko.piutang + h.tagihan;
   const { dibayar, sisa } = hitungBayar(total, mode, sebagian);
-  const tempo = Date.now() + (toko.siklusHari ?? getSettings().siklus) * DAY;
+  const siklus = toko.siklusHari ?? getSettings().siklus;
+  const tempo = tempoPilih ?? akhirHari(Date.now() + siklus * DAY);
 
   const simpan = async () => {
     segarkanTokenDrive(); // harus sebelum await: jendela Google hanya boleh dibuka dari ketukan
     setProses(true); setGalat('');
     try {
-      const id = await simpanKunjungan({ tokoId, items: semua, isiUlang, mode, sebagian, metode, catatan });
-      nav.ganti({ n: 'nota', kunjunganId: id });
+      const id = await simpanKunjungan({ tokoId, items: semua, isiUlang, mode, sebagian, metode, catatan, catatanNota, jatuhTempo: sisa > 0 ? tempo : undefined });
+      nav.ganti({ n: 'nota', kunjunganId: id, baru: true });
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan');
       setProses(false);
     }
   };
 
-  const modes: [ModeBayar, string][] = [['lunas', 'Lunas'], ['sebagian', 'Sebagian'], ['belum', 'Belum bayar']];
+  const modes: [ModeBayar, string][] = [['lunas', 'Lunas'], ['sebagian', 'Dicicil'], ['belum', 'Belum dibayar']];
   return (
     <div className="flex h-full flex-col">
       <HeaderBack judul="Bayar & titip ulang" sub={`${toko.nama}${toko.pemilik ? ' · ' + toko.pemilik : ''}`} />
@@ -85,9 +89,9 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
           {sisa <= 0 ? (
             <div className="flex items-center gap-2.5 rounded-xl bg-ok-soft px-3 py-2.5 text-ok-ink"><Icon n="check" s={20} w={2.4} /><p className="text-[13.5px] font-bold">Lunas, tidak ada piutang</p></div>
           ) : (
-            <div className="flex flex-col gap-0.5 rounded-xl bg-warn-soft px-3 py-2.5 text-warn-ink">
-              <p className="text-[13.5px] font-bold">Sisa piutang {rp(sisa)}</p>
-              <p className="text-[12.5px]">Jatuh tempo kunjungan berikutnya · {hariPendek(tempo)}</p>
+            <div className="flex flex-col gap-2.5">
+              <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-[13.5px] font-bold text-warn-ink">Sisa piutang {rp(sisa)} · dibayar paling lambat:</p>
+              <PilihTempo nilai={tempo} onUbah={setTempoPilih} siklusHari={siklus} />
             </div>
           )}
         </section>
@@ -125,7 +129,13 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
           </div>
         </section>
 
-        <Kartu><KolomCatatan nilai={catatan} onUbah={setCatatan} /></Kartu>
+        <Kartu className="flex flex-col gap-2">
+          <label htmlFor="catatan-nota" className="text-[15px] font-bold">Catatan di nota</label>
+          <p className="-mt-1 text-[12.5px] text-sub">Ikut tercetak di nota dan dibaca pemilik toko.</p>
+          <textarea id="catatan-nota" rows={2} value={catatanNota} onChange={(e) => setCatatanNota(e.target.value)} placeholder="Mis. sisa dibayar tanggal 28, barang pengganti menyusul"
+            className="box-border w-full resize-y rounded-xl border border-edge bg-card px-3.5 py-3 text-[15px] leading-relaxed text-ink" />
+        </Kartu>
+        <Kartu><KolomCatatan nilai={catatan} onUbah={setCatatan} label="Catatan pribadi (tidak masuk nota)" /></Kartu>
         {galat && <p className="rounded-xl bg-bad-soft p-3 text-[13px] font-semibold text-bad-ink">{galat}</p>}
       </div>
       <Footer>

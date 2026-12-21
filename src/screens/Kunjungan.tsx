@@ -63,7 +63,7 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
           <TombolUtama disabled={qty === 0} onClick={async () => {
             segarkanTokenDrive();
             const id = await simpanTitipanAwal(tokoId, aktif.map((p) => ({ produkId: p.id!, nama: p.nama, harga: p.harga, qty: awal[p.id!] ?? 0 })), catatan);
-            nav.ganti({ n: 'nota', kunjunganId: id });
+            nav.ganti({ n: 'nota', kunjunganId: id, baru: true });
           }}><Icon n="check" w={2.2} /> <span>Simpan & buat nota</span></TombolUtama>
         </Footer>
       </div>

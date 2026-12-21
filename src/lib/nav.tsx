@@ -7,7 +7,7 @@ export type Layar =
   | { n: Tab; pilih?: number }
   | { n: 'kunjungan'; tokoId: number }
   | { n: 'bayar'; tokoId: number; items: { produkId: number; nama: string; harga: number; lalu: number; ditemukan: number; rusak: number }[]; mode?: ModeBayar }
-  | { n: 'nota'; kunjunganId: number }
+  | { n: 'nota'; kunjunganId: number; baru?: boolean }
   | { n: 'tokoBaru' }
   | { n: 'detailToko'; tokoId: number };
 
