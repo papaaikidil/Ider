@@ -9,3 +9,10 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Aplikasi web: daftar service worker agar bisa dipasang dan jalan tanpa sinyal (tidak dipakai di dalam APK).
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js').catch(() => { /* tanpa cache offline */ });
+  });
+}

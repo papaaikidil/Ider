@@ -12,6 +12,12 @@ Spesifikasi lengkap ada di Project "app sales lapangan" (`spesifikasi-aplikasi-s
 - `src/index.css`: token desain (warna, huruf). Ubah di sini, jangan di komponen
 - `worker/`: server kecil Cloudflare untuk transkrip (Whisper) dan ringkasan (Claude)
 
+## Versi web (disarankan untuk dipakai sekarang)
+
+Setiap push ke `main` membangun dan memasang web app ke GitHub Pages (`.github/workflows/pages.yml`). Aktifkan sekali: repo Settings → Pages → Source: **GitHub Actions**. Alamatnya `https://<akun>.github.io/Ider/`.
+
+Di HP, buka alamat itu di Chrome lalu menu ⋮ → **Pasang aplikasi** / **Tambahkan ke layar utama**. Setelah dibuka sekali, aplikasi jalan tanpa sinyal. Data tersimpan di browser HP itu (IndexedDB), jadi **buat cadangan rutin** di menu Akun.
+
 ## Menjalankan di komputer
 
 ```bash
@@ -22,7 +28,7 @@ npm test
 
 ## Membuat APK
 
-Otomatis lewat GitHub Actions (`.github/workflows/apk.yml`) setiap push ke `main`. Hasilnya ada di tab Actions → run terbaru → Artifacts → `ider-debug-apk`. APK debug bisa langsung dipasang di HP (izinkan pasang dari sumber lain).
+Manual lewat GitHub Actions (`.github/workflows/apk.yml`): tab Actions → Build APK → Run workflow. Hasilnya ada di tab Actions → run terbaru → Artifacts → `ider-debug-apk`. APK debug bisa langsung dipasang di HP (izinkan pasang dari sumber lain).
 
 Variabel opsional (Settings → Secrets and variables → Actions → Variables):
 
