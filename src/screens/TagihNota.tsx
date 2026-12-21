@@ -121,7 +121,13 @@ export default function TagihNota({ notaId }: { notaId: number }) {
           </div>
         </Bagian>
 
-        <Bagian no={2} judul="Terima uang" sub={h.tagihan > 0 ? `Tagihan nota ini ${rp(h.tagihan)}` : 'Tidak ada yang laku, tidak ada tagihan.'}>
+        <Bagian no={2} judul="Terima uang" sub={h.tagihan > 0 ? `Tagihan nota ini ${rp(h.tagihan)}` : 'Belum ada yang laku, jadi belum ada tagihan.'}>
+          {h.tagihan === 0 && (
+            <p className="flex items-start gap-2 rounded-xl bg-field px-3 py-2.5 text-[13px] leading-snug">
+              <Icon n="info" s={17} className="mt-px flex-none text-accent" />
+              <span>Kurangi angka <b>Masih ada di rak</b> di bagian 1 sesuai sisa barang. Pilihan <b>Lunas / Dicicil / Belum dibayar</b> dan <b>jatuh tempo</b> muncul setelah ada yang laku.</span>
+            </p>
+          )}
           {h.tagihan > 0 && (
             <>
               <div className="grid grid-cols-3 gap-2">
