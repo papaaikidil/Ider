@@ -19,6 +19,7 @@ export interface Toko {
   siklusHari?: number; // kosong = ikut pengaturan
   piutang: number;
   jatuhTempo?: number;
+  jadwal?: number; // kunjungan berikutnya dari nota (tanggal tagih titipan / jatuh tempo bayar)
   kunjunganTerakhir?: number;
   lakuTerakhir?: number;
   returTerakhir?: number;
@@ -118,6 +119,13 @@ class IderDB extends Dexie {
         await tx.table('toko').update(t.id, { lama: { kunjunganTerakhir: t.kunjunganTerakhir, lakuTerakhir: t.lakuTerakhir, returTerakhir: t.returTerakhir } });
       }
     });
+    // v5: jadwal kunjungan diambil dari tanggal tagih nota dan jatuh tempo bayar
+    this.version(5).stores({}).upgrade(async (tx) => {
+      for (const t of (await tx.table('toko').toArray()) as Toko[]) {
+        const notas = (await tx.table('nota').where('tokoId').equals(t.id!).toArray()) as Nota[];
+        await tx.table('toko').update(t.id, { jadwal: ringkasToko(notas, t.siklusHari ?? getSettings().siklus).jadwal });
+      }
+    });
   }
 }
 
@@ -165,10 +173,14 @@ export async function tambahCatatan(tokoId: number, teks: string, kunjunganId?: 
 
 export const siklusToko = (t: Toko) => t.siklusHari ?? getSettings().siklus;
 
-/** Tanggal kunjungan berikutnya; toko prospek tidak dijadwalkan. */
+/**
+ * Tanggal kunjungan berikutnya: tanggal tagih titipan atau jatuh tempo bayar yang paling dulu.
+ * Toko tanpa titipan dan tanpa sisa bayar dijadwalkan ulang sesuai jarak kunjungan; prospek tidak dijadwalkan.
+ */
 export function jadwalBerikut(t: Toko): number | undefined {
+  if (t.jadwal !== undefined) return t.jadwal;
   if (!t.kunjunganTerakhir) return undefined;
-  return t.kunjunganTerakhir + siklusToko(t) * DAY;
+  return akhirHari(t.kunjunganTerakhir + siklusToko(t) * DAY);
 }
 
 export async function tambahToko(d: Pick<Toko, 'nama' | 'pemilik' | 'hp' | 'alamat' | 'lat' | 'lng' | 'akurasi' | 'foto'>) {
@@ -201,11 +213,12 @@ async function nomorBaru(waktu: number): Promise<string> {
 export async function hitungUlangToko(tokoId: number) {
   const toko = await db.toko.get(tokoId);
   if (!toko) return;
-  const r = ringkasToko(await db.nota.where('tokoId').equals(tokoId).toArray());
+  const r = ringkasToko(await db.nota.where('tokoId').equals(tokoId).toArray(), siklusToko(toko));
   const lama = toko.lama;
   await db.toko.update(tokoId, {
     piutang: r.piutang,
     jatuhTempo: r.jatuhTempo,
+    jadwal: r.jadwal,
     stokQty: r.stokQty,
     stokNilai: r.stokNilai,
     kunjunganTerakhir: Math.max(r.kunjunganTerakhir ?? 0, lama?.kunjunganTerakhir ?? 0) || undefined,
@@ -216,13 +229,30 @@ export async function hitungUlangToko(tokoId: number) {
 
 const tabelNota = () => [db.nota, db.toko, db.kunjungan] as const;
 
+/** Hitung ulang semua toko, mis. setelah jarak kunjungan standar diubah. */
+export async function hitungUlangSemua() {
+  await db.transaction('rw', [...tabelNota()], async () => {
+    for (const t of await db.toko.toArray()) await hitungUlangToko(t.id!);
+  });
+}
+
+/** Ubah rencana tanggal tagih nota yang belum ditagih. */
+export async function ubahTanggalTagih(notaId: number, tanggal: number) {
+  await db.transaction('rw', [...tabelNota()], async () => {
+    const n = await db.nota.get(notaId);
+    if (!n || n.status !== 'titip') throw new Error('Nota ini sudah ditagih');
+    await db.nota.update(notaId, { tanggalTagih: akhirHari(tanggal) });
+    await hitungUlangToko(n.tokoId);
+  });
+}
+
 /** Titip barang: membuat nota baru berstatus "belum ditagih". */
-export async function buatNotaTitip(tokoId: number, items: ItemNota[], catatan?: string, asal?: number): Promise<number> {
+export async function buatNotaTitip(tokoId: number, items: ItemNota[], catatan?: string, asal?: number, tanggalTagih?: number): Promise<number> {
   const isi = items.filter((i) => i.titip > 0).map(({ produkId, nama, harga, titip }) => ({ produkId, nama, harga, titip }));
   if (!isi.length) throw new Error('Belum ada barang yang dititip');
   return db.transaction('rw', [...tabelNota()], async () => {
     const waktu = Date.now();
-    const id = await db.nota.add({ tokoId, nomor: await nomorBaru(waktu), dibuat: waktu, items: isi, status: 'titip', tagihan: 0, pembayaran: [], catatan: catatan?.trim() || undefined, asal });
+    const id = await db.nota.add({ tokoId, nomor: await nomorBaru(waktu), dibuat: waktu, tanggalTagih: tanggalTagih !== undefined ? akhirHari(tanggalTagih) : undefined, items: isi, status: 'titip', tagihan: 0, pembayaran: [], catatan: catatan?.trim() || undefined, asal });
     if (asal) await db.nota.update(asal, { lanjutan: id, sisaBarang: 'titip' });
     await hitungUlangToko(tokoId);
     return id;
@@ -230,13 +260,13 @@ export async function buatNotaTitip(tokoId: number, items: ItemNota[], catatan?:
 }
 
 /** Ubah isi titipan selama belum ditagih (salah hitung saat titip). */
-export async function ubahTitipan(notaId: number, items: ItemNota[], catatan?: string) {
+export async function ubahTitipan(notaId: number, items: ItemNota[], catatan?: string, tanggalTagih?: number) {
   const isi = items.filter((i) => i.titip > 0).map(({ produkId, nama, harga, titip }) => ({ produkId, nama, harga, titip }));
   if (!isi.length) throw new Error('Belum ada barang yang dititip');
   await db.transaction('rw', [...tabelNota()], async () => {
     const n = await db.nota.get(notaId);
     if (!n || n.status !== 'titip') throw new Error('Nota yang sudah ditagih tidak bisa diubah titipannya');
-    await db.nota.update(notaId, { items: isi, catatan: catatan?.trim() || undefined });
+    await db.nota.update(notaId, { items: isi, catatan: catatan?.trim() || undefined, ...(tanggalTagih !== undefined ? { tanggalTagih: akhirHari(tanggalTagih) } : {}) });
     await hitungUlangToko(n.tokoId);
   });
 }
@@ -259,6 +289,7 @@ export interface InputTagih {
   jatuhTempo?: number; // bila masih ada sisa piutang; kosong = jadwal kunjungan berikutnya
   catatan?: string;
   titipLagi: ItemNota[]; // barang yang ditinggal di toko untuk nota berikutnya (sisa + barang baru)
+  tagihLagi?: number; // tanggal tagih nota titip berikutnya; kosong = jarak kunjungan toko
 }
 
 /** Tagih nota: hitung yang laku, catat uang yang diterima, lalu titipkan lagi sisa/barang baru di nota baru. */
@@ -288,6 +319,7 @@ export async function tagihNota(notaId: number, inp: InputTagih): Promise<{ lanj
     if (titipLagi.length) {
       lanjutan = await db.nota.add({
         tokoId: n.tokoId, nomor: await nomorBaru(waktu), dibuat: waktu, status: 'titip', tagihan: 0, pembayaran: [], asal: notaId,
+        tanggalTagih: akhirHari(inp.tagihLagi ?? waktu + siklus * DAY),
         items: titipLagi.map(({ produkId, nama, harga, titip }) => ({ produkId, nama, harga, titip })),
       });
       await db.nota.update(notaId, { lanjutan });
@@ -364,12 +396,12 @@ export async function isiDataContoh(pusat: { lat: number; lng: number }) {
   const pid: number[] = [];
   for (const p of produk) pid.push(await db.produk.add({ ...p, aktif: true }));
   const contoh = [
-    { nama: 'Toko Berkah Jaya', pemilik: 'Bu Siti', hari: 14, telat: 0, utang: 0.4, dx: 0.004, dy: 0.002, laku: 0.7 },
-    { nama: 'Warung Bu Darmi', pemilik: 'Bu Darmi', hari: 20, telat: 9, utang: 1, dx: -0.008, dy: 0.006, laku: 0.6 },
-    { nama: 'Toko Sumber Rejeki', pemilik: 'Pak Hadi', hari: 15, telat: 0, utang: 0.5, dx: 0.011, dy: -0.004, laku: 0.2 },
-    { nama: 'Toko Makmur', pemilik: 'Pak Joko', hari: 6, telat: 0, utang: 0, dx: -0.013, dy: -0.002, laku: 0.8 },
-    { nama: 'Toko Lestari', pemilik: 'Bu Ani', hari: 3, telat: 0, utang: 0, dx: -0.002, dy: -0.009, laku: 0.9 },
-    { nama: 'Warung Pak Kasno', pemilik: 'Pak Kasno', hari: 40, telat: 20, utang: 1, dx: 0.015, dy: 0.009, laku: 0.5 },
+    { nama: 'Toko Berkah Jaya', pemilik: 'Bu Siti', hari: 14, tagih: 0, telat: 0, utang: 0.4, dx: 0.004, dy: 0.002, laku: 0.7 },
+    { nama: 'Warung Bu Darmi', pemilik: 'Bu Darmi', hari: 20, tagih: -2, telat: 9, utang: 1, dx: -0.008, dy: 0.006, laku: 0.6 },
+    { nama: 'Toko Sumber Rejeki', pemilik: 'Pak Hadi', hari: 15, tagih: 1, telat: 0, utang: 0.5, dx: 0.011, dy: -0.004, laku: 0.2 },
+    { nama: 'Toko Makmur', pemilik: 'Pak Joko', hari: 6, tagih: 2, telat: 0, utang: 0, dx: -0.013, dy: -0.002, laku: 0.8 },
+    { nama: 'Toko Lestari', pemilik: 'Bu Ani', hari: 3, tagih: 11, telat: 0, utang: 0, dx: -0.002, dy: -0.009, laku: 0.9 },
+    { nama: 'Warung Pak Kasno', pemilik: 'Pak Kasno', hari: 40, tagih: 0, telat: 20, utang: 1, dx: 0.015, dy: 0.009, laku: 0.5 },
   ];
   let urut = 0;
   for (const c of contoh) {
@@ -389,7 +421,7 @@ export async function isiDataContoh(pusat: { lat: number; lng: number }) {
       jatuhTempo: belum > 0 ? (c.telat > 0 ? akhirHari(now - c.telat * DAY) : akhirHari(now + 5 * DAY)) : undefined, sisaBarang: 'titip',
     });
     // nota sekarang: barang yang masih dititip
-    const kini = await db.nota.add({ tokoId: id, nomor: nomorNota(waktu, ++urut), dibuat: waktu, status: 'titip', tagihan: 0, pembayaran: [], asal: lalu,
+    const kini = await db.nota.add({ tokoId: id, nomor: nomorNota(waktu, ++urut), dibuat: waktu, tanggalTagih: akhirHari(now + c.tagih * DAY), status: 'titip', tagihan: 0, pembayaran: [], asal: lalu,
       items: pid.map((p, k) => ({ produkId: p, nama: produk[k].nama, harga: produk[k].harga, titip: isi(k) })) });
     await db.nota.update(lalu, { lanjutan: kini });
     await hitungUlangToko(id);
@@ -476,6 +508,7 @@ export async function impor(json: string, ambil?: (idBerkas: string) => Promise<
       await db.catatan.bulkAdd(d.catatan ?? []); // cadangan versi 1 belum punya catatan
       await db.bayar.bulkAdd(d.bayar ?? []); // cadangan lama belum punya pembayaran susulan
       await db.nota.bulkAdd(nota);
+      for (const t of await db.toko.toArray()) await hitungUlangToko(t.id!); // jadwal & penilaian sesuai versi ini
     });
   } finally {
     setTimeout(() => { sedangImpor = false; }, 50);

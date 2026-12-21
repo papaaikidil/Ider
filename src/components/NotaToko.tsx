@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
 import { hariPendek, rp } from '../lib/format';
-import { LABEL_NOTA, nilaiTitip, qtyTitip, sisaNota, statusNota, type Nota, type StatusNota } from '../lib/nota';
+import { hariTerlewat, LABEL_NOTA, nilaiTitip, qtyTitip, sisaNota, statusNota, tanggalTagihNota, type Nota, type StatusNota } from '../lib/nota';
 import { useNav, type Nav } from '../lib/nav';
 import { Icon } from './ui';
 
@@ -56,7 +56,7 @@ export function TombolAksiToko({ tokoId, tinggi = 50 }: { tokoId: number; tinggi
   );
 }
 
-function Baris({ n, onBuka }: { n: Nota; onBuka: () => void }) {
+function Baris({ n, siklus, onBuka }: { n: Nota; siklus: number; onBuka: () => void }) {
   const st = statusNota(n);
   const sisa = sisaNota(n);
   const telat = sisa > 0 && n.jatuhTempo !== undefined && Date.now() > n.jatuhTempo;
@@ -70,6 +70,7 @@ function Baris({ n, onBuka }: { n: Nota; onBuka: () => void }) {
         <div className="flex items-center gap-2"><p className="text-[14px] font-bold">{n.nomor}</p><LabelNota s={st} /></div>
         <p className="truncate text-[12.5px] text-sub">{sub}</p>
         {sisa > 0 && n.jatuhTempo && <p className={`text-[12px] font-bold ${telat ? 'text-bad-ink' : 'text-warn-ink'}`}>{telat ? 'Lewat jatuh tempo' : 'Bayar paling lambat'} {hariPendek(n.jatuhTempo)}</p>}
+        {n.status === 'titip' && (() => { const tg = tanggalTagihNota(n, siklus); const lw = hariTerlewat(tg); return <p className={`text-[12px] font-bold ${lw ? 'text-bad-ink' : 'text-accent'}`}>{lw ? `Jadwal tagih lewat ${lw} hari (${hariPendek(tg)})` : `Ditagih ${hariPendek(tg)}`}</p>; })()}
       </div>
       <span className="flex-none text-sub"><Icon n="next" s={18} /></span>
     </button>
@@ -77,7 +78,7 @@ function Baris({ n, onBuka }: { n: Nota; onBuka: () => void }) {
 }
 
 /** Daftar nota toko. Ketuk nota untuk melihat, menagih, atau mencatat pembayaran di nota itu. */
-export function DaftarNota({ tokoId, notas }: { tokoId: number; notas: Nota[] }) {
+export function DaftarNota({ tokoId, notas, siklus }: { tokoId: number; notas: Nota[]; siklus: number }) {
   const nav = useNav();
   const aktif = notas.filter((n) => n.status === 'titip' || sisaNota(n) > 0);
   const selesai = notas.filter((n) => !(n.status === 'titip' || sisaNota(n) > 0));
@@ -90,17 +91,17 @@ export function DaftarNota({ tokoId, notas }: { tokoId: number; notas: Nota[] })
         <button type="button" onClick={() => nav.buka({ n: 'titip', tokoId })} className="h-8 border-0 bg-transparent p-0 text-[13px] font-bold text-accent">+ Titip barang</button>
       </div>
       <ol className="m-0 grid list-none grid-cols-3 gap-1.5 p-0 text-[11.5px] leading-snug text-sub">
-        {['Titip barang → nota dibuat', 'Kunjungan berikutnya → tagih nota itu', 'Sisa uang → dicatat di nota yang sama'].map((x, i) => (
+        {['Titip barang + tanggal tagih → nota dibuat', 'Hari tagih → buka nota itu, ketuk Tagih', 'Sisa uang → dicatat di nota yang sama'].map((x, i) => (
           <li key={x} className="flex gap-1.5 rounded-xl bg-field px-2 py-2"><b className="text-accent">{i + 1}</b><span>{x}</span></li>
         ))}
       </ol>
       {!notas.length ? <p className="text-[13px] text-sub">Belum ada nota. Mulai dengan titip barang.</p> : (
         <>
-          {aktif.length > 0 && <div className={kotak}>{aktif.map((n) => <Baris key={n.id} n={n} onBuka={() => buka(n)} />)}</div>}
+          {aktif.length > 0 && <div className={kotak}>{aktif.map((n) => <Baris key={n.id} n={n} siklus={siklus} onBuka={() => buka(n)} />)}</div>}
           {selesai.length > 0 && (
             <>
               <p className="pt-1 text-[12.5px] font-bold text-sub">Selesai</p>
-              <div className={kotak}>{selesai.slice(0, 20).map((n) => <Baris key={n.id} n={n} onBuka={() => buka(n)} />)}</div>
+              <div className={kotak}>{selesai.slice(0, 20).map((n) => <Baris key={n.id} n={n} siklus={siklus} onBuka={() => buka(n)} />)}</div>
             </>
           )}
         </>

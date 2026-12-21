@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { toPng } from 'html-to-image';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { batalBayarNota, batalTagih, catatBayarNota, db, hapusNotaTitip, ubahCatatanNotaTitip, ubahTempoNota } from '../lib/db';
+import { batalBayarNota, batalTagih, catatBayarNota, db, hapusNotaTitip, ubahCatatanNotaTitip, ubahTanggalTagih, ubahTempoNota } from '../lib/db';
 import { akhirHari, angka, DAY, hariPanjang, hariPendek, jam, rp, waktuLengkap } from '../lib/format';
-import { hitungTagih, nilaiTitip, qtyTitip, sisaNota, statusNota, type Nota as TNota } from '../lib/nota';
+import { hariTerlewat, hitungTagih, nilaiTitip, qtyTitip, sisaNota, statusNota, tanggalTagihNota, type Nota as TNota } from '../lib/nota';
 import { LabelNota } from '../components/NotaToko';
 import { getSettings, useSettings } from '../lib/settings';
 import { useNav } from '../lib/nav';
@@ -25,13 +25,16 @@ export default function Nota({ notaId, baru }: { notaId: number; baru?: boolean 
   const ref = useRef<HTMLElement>(null);
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState('');
-  const [lembar, setLembar] = useState<'bayar' | 'tempo' | 'catatan'>();
+  const [lembar, setLembar] = useState<'bayar' | 'tempo' | 'catatan' | 'tagih'>();
   if (!n || !toko || asal === undefined || lanjutan === undefined) return null;
 
   const st = statusNota(n);
   const sisa = sisaNota(n);
   const h = n.status === 'ditagih' ? hitungTagih(n.items) : null;
   const nama = toko.pemilik ? `${toko.nama} (${toko.pemilik})` : toko.nama;
+  const siklus = toko.siklusHari ?? getSettings().siklus;
+  const tglTagih = n.status === 'titip' ? tanggalTagihNota(n, siklus) : undefined;
+  const lewatTagih = tglTagih ? hariTerlewat(tglTagih) : 0;
 
   const kirim = async (judul: string) => {
     if (!ref.current) return;
@@ -63,6 +66,7 @@ export default function Nota({ notaId, baru }: { notaId: number; baru?: boolean 
       )}
 
       {/* Tindakan utama nota ini */}
+      {lewatTagih > 0 && !baru && <p className="rounded-xl bg-bad-soft px-3 py-2.5 text-[13px] font-bold text-bad-ink">Jadwal tagih sudah lewat {lewatTagih} hari</p>}
       {n.status === 'titip' && !baru && (
         <button type="button" onClick={() => nav.buka({ n: 'tagih', notaId })} className="flex h-[56px] items-center justify-center gap-2 rounded-[14px] border-0 bg-accent text-[16px] font-extrabold text-white shadow-[0_4px_12px_rgba(15,23,42,0.18)]">
           <Icon n="check" s={20} w={2.4} /> Tagih nota ini
@@ -96,6 +100,9 @@ export default function Nota({ notaId, baru }: { notaId: number; baru?: boolean 
               <tfoot><tr><th scope="row" className="border-t border-edge pt-1.5 text-left font-extrabold">Total</th><td className="border-t border-edge pt-1.5 text-right font-bold">{qtyTitip(n)}</td><td className="border-t border-edge" /><td className="border-t border-edge pt-1.5 text-right font-extrabold">{angka(nilaiTitip(n))}</td></tr></tfoot>
             </table>
             {asal && <p className="text-[11.5px] text-sub">Termasuk sisa barang dari nota {asal.nomor}.</p>}
+            {tglTagih && (
+              <div className="flex justify-between rounded-lg bg-accent-soft px-2.5 py-1.5 text-[12.5px] text-accent"><span className="font-semibold">Akan ditagih</span><span className="font-extrabold">{hariPanjang(tglTagih)} {new Date(tglTagih).getFullYear()}</span></div>
+            )}
           </div>
         )}
 
@@ -142,6 +149,7 @@ export default function Nota({ notaId, baru }: { notaId: number; baru?: boolean 
         {n.status === 'ditagih' && sisa > 0 && <button type="button" onClick={() => setLembar('tempo')} className={chip}><Icon n="calendar" s={16} /> Ubah jatuh tempo</button>}
         {n.status === 'ditagih' && n.pembayaran.length > 0 && <button type="button" onClick={() => setLembar('bayar')} className={chip}>Riwayat bayar</button>}
         <button type="button" onClick={() => setLembar('catatan')} className={chip}><Icon n="note" s={16} /> {n.catatan ? 'Ubah catatan' : 'Tambah catatan'}</button>
+        {n.status === 'titip' && <button type="button" onClick={() => setLembar('tagih')} className={chip}><Icon n="calendar" s={16} /> Ubah tanggal tagih</button>}
         {n.status === 'titip' && <button type="button" onClick={() => nav.buka({ n: 'titip', tokoId: n.tokoId, notaId })} className={chip}>Ubah titipan</button>}
         {lanjutan && <button type="button" onClick={() => nav.buka({ n: 'nota', notaId: lanjutan.id! })} className={chip}>Nota titip berikutnya</button>}
         {asal && <button type="button" onClick={() => nav.buka({ n: 'nota', notaId: asal.id! })} className={chip}>Nota sebelumnya</button>}
@@ -167,7 +175,8 @@ export default function Nota({ notaId, baru }: { notaId: number; baru?: boolean 
       </div>
 
       {lembar === 'bayar' && <LembarBayar n={n} sisa={sisa} tutup={() => setLembar(undefined)} />}
-      {lembar === 'tempo' && <LembarTempo n={n} siklus={toko.siklusHari ?? getSettings().siklus} tutup={() => setLembar(undefined)} />}
+      {lembar === 'tempo' && <LembarTempo n={n} siklus={siklus} tutup={() => setLembar(undefined)} />}
+      {lembar === 'tagih' && <LembarTagih n={n} siklus={siklus} tutup={() => setLembar(undefined)} />}
       {lembar === 'catatan' && <LembarCatatan n={n} tutup={() => setLembar(undefined)} />}
     </div>
   );
@@ -243,6 +252,20 @@ function LembarTempo({ n, siklus, tutup }: { n: TNota; siklus: number; tutup: ()
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={tutup} className="h-12 rounded-xl border border-edge bg-card text-[14px] font-bold text-ink">Batal</button>
         <button type="button" onClick={() => { segarkanTokenDrive(); void ubahTempoNota(n.id!, tempo).then(tutup); }} className="h-12 rounded-xl border-0 bg-accent text-[14px] font-bold text-white">Simpan</button>
+      </div>
+    </Lembar>
+  );
+}
+
+function LembarTagih({ n, siklus, tutup }: { n: TNota; siklus: number; tutup: () => void }) {
+  const [tgl, setTgl] = useState(tanggalTagihNota(n, siklus));
+  return (
+    <Lembar judul="Kapan datang menagih?" tutup={tutup}>
+      <p className="text-[13px] text-sub">Toko masuk jadwal <b>Hari ini</b> di Beranda pada tanggal ini. Tercetak di nota.</p>
+      <PilihTempo nilai={tgl} onUbah={setTgl} siklusHari={siklus} mulai={Date.now()} hari={[1, 3, 7, 14]} label="Tanggal tagih" />
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={tutup} className="h-12 rounded-xl border border-edge bg-card text-[14px] font-bold text-ink">Batal</button>
+        <button type="button" onClick={() => { segarkanTokenDrive(); void ubahTanggalTagih(n.id!, tgl).then(tutup); }} className="h-12 rounded-xl border-0 bg-accent text-[14px] font-bold text-white">Simpan</button>
       </div>
     </Lembar>
   );

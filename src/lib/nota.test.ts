@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bayarNota, hitungTagih, notaDariDataLama, ringkasToko, sisaNota, statusNota, type Nota } from './nota';
+import { agendaNota, bayarNota, hariTerlewat, hitungTagih, kelompokHari, notaDariDataLama, ringkasToko, sisaNota, statusNota, tanggalTagihNota, type Nota } from './nota';
 import { statusToko, telatHari } from './status';
 import { akhirHari, DAY } from './format';
 
@@ -51,7 +51,7 @@ describe('ringkasan toko dari nota (dasar penilaian)', () => {
     expect(r.piutang).toBe(100_000);
     expect(r.jatuhTempo).toBe(akhirHari(now - 3 * DAY));
     const t = { ...r, kunjunganTerakhir: now - DAY };
-    expect(telatHari(t, now)).toBe(2);
+    expect(telatHari(t, now)).toBe(3); // jatuh tempo 18 Des, dicek 21 Des: telat 3 hari kalender
     expect(statusToko(t, now)).toBe('perhatian');
   });
   it('toko baru (hanya titip) lancar; toko tanpa nota prospek; retur tinggi bermasalah', () => {
@@ -76,5 +76,52 @@ describe('pemindahan data lama', () => {
     const r = ringkasToko(n);
     expect([r.piutang, r.stokQty, r.kunjunganTerakhir]).toEqual([310_000, 14, now - 40 * DAY]);
     expect(telatHari(r, now)).toBe(20); // penilaian sama dengan sebelum dipindah
+  });
+});
+
+describe('jadwal kunjungan dari tanggal tagih dan jatuh tempo', () => {
+  it('tanggal tagih dipilih saat titip; nota lama tanpa tanggal = waktu titip + jarak kunjungan', () => {
+    expect(tanggalTagihNota(titip({ tanggalTagih: akhirHari(now + 3 * DAY) }), 14)).toBe(akhirHari(now + 3 * DAY));
+    expect(tanggalTagihNota(titip({ dibuat: now - 10 * DAY }), 14)).toBe(akhirHari(now + 4 * DAY));
+  });
+  it('agenda: titipan → tagih; sisa bayar → ambil bayaran; lunas → tidak ada', () => {
+    const a = agendaNota(titip({ tanggalTagih: akhirHari(now + DAY) }), 14)!;
+    expect([a.jenis, a.tanggal, a.nilai]).toEqual(['tagih', akhirHari(now + DAY), 20 * 6000 + 15 * 8500]);
+    const d: Nota = { ...titip(), status: 'ditagih', ditagih: now, tagihan: 60_000, pembayaran: [{ waktu: now, jumlah: 20_000, metode: 'tunai' }], jatuhTempo: akhirHari(now + 2 * DAY) };
+    expect(agendaNota(d, 14)).toEqual({ jenis: 'bayar', tanggal: akhirHari(now + 2 * DAY), nilai: 40_000 });
+    expect(agendaNota({ ...d, ...bayarNota(d, 40_000, 'tunai', now) }, 14)).toBeNull();
+  });
+  it('jadwal toko = tanggal paling awal dari tagih titipan dan jatuh tempo bayar', () => {
+    const d: Nota = { ...titip({ nomor: 'N0' }), status: 'ditagih', ditagih: now, tagihan: 60_000, pembayaran: [], jatuhTempo: akhirHari(now + 5 * DAY) };
+    expect(ringkasToko([titip({ tanggalTagih: akhirHari(now + 2 * DAY) }), d], 14).jadwal).toBe(akhirHari(now + 2 * DAY));
+    expect(ringkasToko([titip({ tanggalTagih: akhirHari(now + 9 * DAY) }), d], 14).jadwal).toBe(akhirHari(now + 5 * DAY));
+    expect(ringkasToko([], 14).jadwal).toBeUndefined();
+  });
+  it('kelompok hari: terlewat & hari ini → Hari ini; lalu Besok, Lusa; selebihnya tidak tampil', () => {
+    expect(kelompokHari(akhirHari(now - 3 * DAY), now)).toBe('hariIni');
+    expect(kelompokHari(akhirHari(now), now)).toBe('hariIni');
+    expect(kelompokHari(akhirHari(now + DAY), now)).toBe('besok');
+    expect(kelompokHari(akhirHari(now + 2 * DAY), now)).toBe('lusa');
+    expect(kelompokHari(akhirHari(now + 3 * DAY), now)).toBeNull();
+    expect([hariTerlewat(akhirHari(now), now), hariTerlewat(akhirHari(now - DAY), now), hariTerlewat(akhirHari(now - 3 * DAY), now)]).toEqual([0, 1, 3]);
+  });
+  it('tanggal tagih tidak mengubah penilaian warna toko (hanya jadwal)', () => {
+    const a = ringkasToko([titip({ tanggalTagih: akhirHari(now - 5 * DAY) })], 14);
+    const b = ringkasToko([titip({ tanggalTagih: akhirHari(now + 5 * DAY) })], 14);
+    expect(statusToko({ ...a, kunjunganTerakhir: a.kunjunganTerakhir }, now)).toBe(statusToko({ ...b }, now));
+  });
+});
+
+describe('telat dihitung per hari kalender', () => {
+  it('jatuh tempo Senin: Selasa pagi telat 1, Rabu malam telat 2; sama dengan "terlewat" di jadwal', () => {
+    const senin = akhirHari(new Date(2026, 11, 21, 9).getTime());
+    const selasaPagi = new Date(2026, 11, 22, 7).getTime(), rabuMalam = new Date(2026, 11, 23, 22).getTime();
+    expect(telatHari({ piutang: 1, jatuhTempo: senin }, selasaPagi)).toBe(1);
+    expect(telatHari({ piutang: 1, jatuhTempo: senin }, rabuMalam)).toBe(2);
+    expect(hariTerlewat(senin, rabuMalam)).toBe(2);
+    // batas "bermasalah" (> 14 hari) jatuh tepat di hari ke-15
+    const hari15 = new Date(2026, 11, 21 + 15, 8).getTime(), hari14 = new Date(2026, 11, 21 + 14, 23).getTime();
+    const dasar = { kunjunganTerakhir: senin - 10 * DAY, piutang: 5000, jatuhTempo: senin };
+    expect([statusToko(dasar, hari14), statusToko(dasar, hari15)]).toEqual(['perhatian', 'bermasalah']);
   });
 });

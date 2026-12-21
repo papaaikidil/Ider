@@ -23,6 +23,7 @@ export interface Nota {
   tokoId: number;
   nomor: string;
   dibuat: number; // waktu titip
+  tanggalTagih?: number; // rencana datang menagih titipan ini (akhir hari), dipilih saat titip
   items: ItemNota[];
   status: 'titip' | 'ditagih';
   ditagih?: number; // waktu ditagih
@@ -95,6 +96,7 @@ export function bayarNota(n: Pick<Nota, 'tagihan' | 'pembayaran' | 'status' | 'j
 export interface RingkasToko {
   piutang: number;
   jatuhTempo?: number;
+  jadwal?: number; // kunjungan berikutnya: tanggal tagih titipan atau jatuh tempo bayar, mana yang lebih dulu
   stokQty: number;
   stokNilai: number;
   kunjunganTerakhir?: number;
@@ -108,9 +110,10 @@ export interface RingkasToko {
  * - jatuh tempo: yang paling awal di antara nota yang masih bersisa (penentu "telat")
  * - barang di toko: semua nota yang belum ditagih
  * - laku/retur terakhir: dari nota yang terakhir ditagih (penentu "lambat laku" dan "retur tinggi")
- * - kunjungan terakhir: titip atau tagih paling akhir (penentu jadwal)
+ * - kunjungan terakhir: titip atau tagih paling akhir
+ * - jadwal: tanggal paling awal dari agenda semua nota (tagih titipan / ambil sisa bayar)
  */
-export function ringkasToko(notas: Nota[]): RingkasToko {
+export function ringkasToko(notas: Nota[], siklusHari = 14): RingkasToko {
   let piutang = 0, stokQty = 0, stokNilai = 0;
   let jatuhTempo: number | undefined, kunjunganTerakhir: number | undefined;
   let terakhirTagih: Nota | undefined;
@@ -131,8 +134,42 @@ export function ringkasToko(notas: Nota[]): RingkasToko {
     lakuTerakhir = h.totalTitip ? h.totalLaku / h.totalTitip : undefined;
     returTerakhir = h.totalTitip ? h.totalRusak / h.totalTitip : undefined;
   }
-  return { piutang, jatuhTempo, stokQty, stokNilai, kunjunganTerakhir, lakuTerakhir, returTerakhir };
+  const tanggal = notas.map((n) => agendaNota(n, siklusHari)?.tanggal).filter((x): x is number => x !== undefined);
+  const jadwal = tanggal.length ? Math.min(...tanggal) : undefined;
+  return { piutang, jatuhTempo, jadwal, stokQty, stokNilai, kunjunganTerakhir, lakuTerakhir, returTerakhir };
 }
+
+/* ---------- Jadwal kunjungan ---------- */
+
+const HARI = 86_400_000;
+export const akhirHariIni = (w: number) => new Date(w).setHours(23, 59, 59, 999);
+
+/** Tanggal tagih titipan; nota lama tanpa tanggal memakai waktu titip + jarak kunjungan toko. */
+export const tanggalTagihNota = (n: Pick<Nota, 'tanggalTagih' | 'dibuat'>, siklusHari: number) => n.tanggalTagih ?? akhirHariIni(n.dibuat + siklusHari * HARI);
+
+export interface AgendaNota { jenis: 'tagih' | 'bayar'; tanggal: number; nilai: number }
+
+/** Alasan datang ke toko karena nota ini: menagih titipan, atau mengambil sisa pembayaran yang jatuh tempo. */
+export function agendaNota(n: Nota, siklusHari: number): AgendaNota | null {
+  if (n.status === 'titip') return { jenis: 'tagih', tanggal: tanggalTagihNota(n, siklusHari), nilai: nilaiTitip(n) };
+  const sisa = sisaNota(n);
+  if (sisa > 0 && n.jatuhTempo !== undefined) return { jenis: 'bayar', tanggal: n.jatuhTempo, nilai: sisa };
+  return null;
+}
+
+export type Hari = 'hariIni' | 'besok' | 'lusa';
+/** Kelompok jadwal: hari ini (termasuk yang terlewat), besok, lusa; selebihnya null. */
+export function kelompokHari(tanggal: number, now = Date.now()): Hari | null {
+  const hariIni = akhirHariIni(now);
+  if (tanggal <= hariIni) return 'hariIni';
+  const besok = akhirHariIni(hariIni + 1);
+  if (tanggal <= besok) return 'besok';
+  if (tanggal <= akhirHariIni(besok + 1)) return 'lusa';
+  return null;
+}
+
+/** Berapa hari jadwal sudah terlewat (0 bila belum). */
+export const hariTerlewat = (tanggal: number, now = Date.now()) => (tanggal >= new Date(now).setHours(0, 0, 0, 0) ? 0 : Math.ceil((new Date(now).setHours(0, 0, 0, 0) - tanggal) / HARI));
 
 /* ---------- Pemindahan data versi lama ---------- */
 

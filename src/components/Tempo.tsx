@@ -3,13 +3,18 @@ import { akhirHari, DAY, hariPendek } from '../lib/format';
 const keIsian = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dariIsian = (v: string) => { const [y, m, d] = v.split('-').map(Number); return akhirHari(new Date(y, m - 1, d).getTime()); };
 
-/** Pilih jatuh tempo pembayaran. Nilai selalu akhir hari (23.59), jadi telat dihitung mulai besoknya. */
-export function PilihTempo({ nilai, onUbah, siklusHari, mulai = Date.now() }: { nilai: number; onUbah: (ms: number) => void; siklusHari: number; mulai?: number }) {
+const namaJarak = (h: number) => (h === 1 ? 'Besok' : h === 2 ? 'Lusa' : h % 30 === 0 ? `${h / 30} bulan` : h % 7 === 0 ? `${h / 7} minggu` : `${h} hari`);
+
+/**
+ * Pilih tanggal (jatuh tempo bayar atau tanggal tagih). Nilai selalu akhir hari (23.59), jadi telat dihitung mulai besoknya.
+ * Pilihan pertama selalu jarak kunjungan toko; `hari` menambah pilihan cepat lain.
+ */
+export function PilihTempo({ nilai, onUbah, siklusHari, mulai = Date.now(), hari = [7, 14, 30], label = 'Tanggal jatuh tempo' }: {
+  nilai: number; onUbah: (ms: number) => void; siklusHari: number; mulai?: number; hari?: number[]; label?: string;
+}) {
   const pilihan: [string, number][] = [
     [`Kunjungan berikutnya · ${hariPendek(akhirHari(mulai + siklusHari * DAY))}`, akhirHari(mulai + siklusHari * DAY)],
-    ['1 minggu', akhirHari(mulai + 7 * DAY)],
-    ['2 minggu', akhirHari(mulai + 14 * DAY)],
-    ['1 bulan', akhirHari(mulai + 30 * DAY)],
+    ...hari.map((h): [string, number] => [namaJarak(h), akhirHari(mulai + h * DAY)]),
   ];
   const unik = pilihan.filter(([, v], i) => pilihan.findIndex(([, w]) => w === v) === i);
   return (
@@ -21,7 +26,7 @@ export function PilihTempo({ nilai, onUbah, siklusHari, mulai = Date.now() }: { 
         ))}
       </div>
       <label className="flex h-12 items-center justify-between gap-3 rounded-xl border border-edge bg-card px-3.5">
-        <span className="text-[13.5px] font-semibold text-sub">Tanggal jatuh tempo</span>
+        <span className="text-[13.5px] font-semibold text-sub">{label}</span>
         <input type="date" value={keIsian(nilai)} min={keIsian(Date.now())} onChange={(e) => { if (e.target.value) onUbah(dariIsian(e.target.value)); }}
           className="border-0 bg-transparent text-right text-[15px] font-bold text-ink" />
       </label>

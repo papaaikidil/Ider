@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, ekspor, hapusSemua, impor, isiDataContoh } from '../lib/db';
+import { db, ekspor, hapusSemua, hitungUlangSemua, impor, isiDataContoh } from '../lib/db';
 import { rp } from '../lib/format';
 import { setSettings, useSettings } from '../lib/settings';
 import { amankanWarna, namaWarna, PALET } from '../lib/warna';
@@ -58,7 +58,7 @@ export default function Akun() {
         <Field label="Nama kamu"><input className={inputCls} value={s.nama} onChange={(e) => setSettings({ nama: e.target.value })} placeholder="mis. Wildan" /></Field>
         <Field label="Nama usaha (tampil di nota)"><input className={inputCls} value={s.usaha} onChange={(e) => setSettings({ usaha: e.target.value })} /></Field>
         <Field label="No. HP (tampil di nota)"><input type="tel" className={inputCls} value={s.hp} onChange={(e) => setSettings({ hp: e.target.value })} /></Field>
-        <Field label="Jarak kunjungan standar (hari)"><input inputMode="numeric" className={inputCls} value={String(s.siklus)} onChange={(e) => setSettings({ siklus: Math.max(1, parseInt(e.target.value.replace(/\D/g, ''), 10) || 1) })} /></Field>
+        <Field label="Jarak kunjungan standar (hari)"><input inputMode="numeric" className={inputCls} value={String(s.siklus)} onChange={(e) => setSettings({ siklus: Math.max(1, parseInt(e.target.value.replace(/\D/g, ''), 10) || 1) })} onBlur={() => void hitungUlangSemua()} /></Field>
       </Bagian>
 
       <Bagian judul="Warna aplikasi">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Toko } from '../lib/db';
+import { db, jadwalBerikut, type Toko } from '../lib/db';
 import { nomorWa, rp, hariPendek } from '../lib/format';
 import { labelStatus, statusToko, telatHari, WARNA, type Status } from '../lib/status';
 import { useSettings } from '../lib/settings';
@@ -161,7 +161,7 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
         ))}
       </div>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[12.5px] text-sub">{t.kunjunganTerakhir ? `Kunjungan terakhir ${hariPendek(t.kunjunganTerakhir)}` : 'Belum ada kunjungan'}</p>
+        <p className="text-[12.5px] text-sub">{jadwalBerikut(t) ? <>Jadwal tagih <b className="text-ink">{hariPendek(jadwalBerikut(t)!)}</b></> : t.kunjunganTerakhir ? `Kunjungan terakhir ${hariPendek(t.kunjunganTerakhir)}` : 'Belum ada kunjungan'}</p>
         <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className="h-8 border-0 bg-transparent p-0 text-[13px] font-bold text-accent">Semua nota</button>
       </div>
       <CatatanTerakhir tokoId={t.id!} />

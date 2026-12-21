@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../lib/db';
+import { db, hitungUlangToko, jadwalBerikut, siklusToko } from '../lib/db';
 import { hariPendek, jam, nomorWa, rp } from '../lib/format';
 import { labelStatus } from '../lib/status';
 import { useNav } from '../lib/nav';
@@ -25,6 +25,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
   const mulaiUbah = () => { setF({ nama: t.nama, pemilik: t.pemilik, hp: t.hp, alamat: t.alamat, siklus: t.siklusHari ? String(t.siklusHari) : '' }); setUbah(true); };
   const simpanUbah = async () => {
     await db.toko.update(tokoId, { nama: f.nama.trim() || t.nama, pemilik: f.pemilik.trim(), hp: f.hp.trim(), alamat: f.alamat.trim(), siklusHari: parseInt(f.siklus, 10) > 0 ? parseInt(f.siklus, 10) : undefined });
+    await hitungUlangToko(tokoId); // jadwal nota lama tanpa tanggal tagih ikut jarak kunjungan
     setUbah(false);
   };
 
@@ -48,7 +49,13 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
             <div key={l} className="flex flex-col gap-[3px] rounded-xl bg-field p-2.5"><p className="text-[11.5px] font-semibold text-sub">{l}</p><p className="text-[14px] font-extrabold">{v}</p></div>
           ))}
         </div>
-        {t.kunjunganTerakhir && <p className="text-[12.5px] text-sub">Kunjungan terakhir {hariPendek(t.kunjunganTerakhir)}</p>}
+        {(t.kunjunganTerakhir || jadwalBerikut(t)) && (
+          <p className="text-[12.5px] text-sub">
+            {t.kunjunganTerakhir ? `Kunjungan terakhir ${hariPendek(t.kunjunganTerakhir)}` : ''}
+            {t.kunjunganTerakhir && jadwalBerikut(t) ? ' · ' : ''}
+            {jadwalBerikut(t) ? <b className="text-ink">Jadwal berikutnya {hariPendek(jadwalBerikut(t)!)}</b> : ''}
+          </p>
+        )}
 
         <div className="grid grid-cols-3 gap-2">
           <a href={t.hp ? `tel:${t.hp}` : undefined} aria-disabled={!t.hp} className={`${linkCls} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="phone" /> Telepon</a>
@@ -58,7 +65,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
 
         {t.aktif && <TombolAksiToko tokoId={tokoId} />}
 
-        <DaftarNota tokoId={tokoId} notas={notas} />
+        <DaftarNota tokoId={tokoId} notas={notas} siklus={siklusToko(t)} />
 
         <CatatanDanRekaman tokoId={tokoId} namaToko={t.nama} />
 

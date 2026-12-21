@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { buatNotaTitip, db, ubahTitipan } from '../lib/db';
-import { rp } from '../lib/format';
+import { akhirHari, DAY, hariPanjang, rp } from '../lib/format';
+import { getSettings } from '../lib/settings';
+import { PilihTempo } from '../components/Tempo';
 import { useNav } from '../lib/nav';
 import { segarkanTokenDrive } from '../lib/drive';
-import type { ItemNota } from '../lib/nota';
+import { tanggalTagihNota, type ItemNota } from '../lib/nota';
 import { Footer, HeaderBack, Icon, Kartu, Kosong, Stepper, TombolUtama } from '../components/ui';
 
 /** Titip barang: barang yang ditinggal di toko hari ini. Menghasilkan nota "belum ditagih". */
@@ -15,6 +17,7 @@ export default function TitipBarang({ tokoId, notaId }: { tokoId: number; notaId
   const lama = useLiveQuery(async () => (notaId ? db.nota.get(notaId) : null), [notaId]);
   const [qty, setQty] = useState<Record<number, number>>({});
   const [catatan, setCatatan] = useState('');
+  const [tagih, setTagih] = useState<number>();
   const [siap, setSiap] = useState(!notaId);
   const [galat, setGalat] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -23,6 +26,7 @@ export default function TitipBarang({ tokoId, notaId }: { tokoId: number; notaId
     if (!lama || siap) return;
     setQty(Object.fromEntries(lama.items.map((i) => [i.produkId, i.titip])));
     setCatatan(lama.catatan ?? '');
+    setTagih(lama.tanggalTagih);
     setSiap(true);
   }, [lama, siap]);
 
@@ -35,13 +39,15 @@ export default function TitipBarang({ tokoId, notaId }: { tokoId: number; notaId
   }));
   const totalQty = items.reduce((a, i) => a + i.titip, 0);
   const totalNilai = items.reduce((a, i) => a + i.titip * i.harga, 0);
+  const siklus = toko.siklusHari ?? getSettings().siklus;
+  const tagihPakai = tagih ?? (lama ? tanggalTagihNota(lama, siklus) : akhirHari(Date.now() + siklus * DAY));
 
   const simpan = async () => {
     segarkanTokenDrive();
     setSibuk(true); setGalat('');
     try {
-      if (notaId) { await ubahTitipan(notaId, items, catatan); nav.kembali(); }
-      else nav.ganti({ n: 'nota', notaId: await buatNotaTitip(tokoId, items, catatan), baru: true });
+      if (notaId) { await ubahTitipan(notaId, items, catatan, tagihPakai); nav.kembali(); }
+      else nav.ganti({ n: 'nota', notaId: await buatNotaTitip(tokoId, items, catatan, undefined, tagihPakai), baru: true });
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan');
       setSibuk(false);
@@ -54,7 +60,7 @@ export default function TitipBarang({ tokoId, notaId }: { tokoId: number; notaId
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto *:shrink-0 px-4 pb-4">
         <p className="flex items-start gap-2.5 rounded-xl border border-line bg-card p-3 text-[13px] leading-snug">
           <Icon n="info" s={18} className="mt-px flex-none text-accent" />
-          <span>Isi jumlah barang yang <b>ditinggal di toko</b>. Belum ada tagihan. Nanti saat mengambil, buka nota ini lalu ketuk <b>Tagih</b>.</span>
+          <span>Isi jumlah barang yang <b>ditinggal di toko</b> dan kapan datang menagih. Belum ada tagihan. Nanti saat datang, buka nota ini lalu ketuk <b>Tagih</b>.</span>
         </p>
         {daftar.length === 0 && <Kosong judul="Daftar produk kosong" isi="Tambahkan produk dan harganya dulu di menu Akun." />}
         {daftar.map((p) => (
@@ -66,9 +72,17 @@ export default function TitipBarang({ tokoId, notaId }: { tokoId: number; notaId
             <Stepper label={`jumlah titip ${p.nama}`} nilai={qty[p.id!] ?? 0} onUbah={(n) => setQty({ ...qty, [p.id!]: n })} />
           </div>
         ))}
+        <Kartu className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-[15px] font-bold">Kapan datang menagih?</h2>
+            <p className="text-[12.5px] leading-snug text-sub">Toko ini masuk jadwal <b>Hari ini</b> di Beranda pada tanggal tersebut. Tercetak di nota.</p>
+          </div>
+          <PilihTempo nilai={tagihPakai} onUbah={setTagih} siklusHari={siklus} hari={[3, 7, 14, 30]} label="Tanggal tagih" />
+          <p className="text-[13px] font-bold text-accent">Ditagih {hariPanjang(tagihPakai)}</p>
+        </Kartu>
         <Kartu className="flex flex-col gap-2">
           <label htmlFor="catatan-titip" className="text-[15px] font-bold">Catatan di nota <span className="font-semibold text-mute">(boleh kosong)</span></label>
-          <textarea id="catatan-titip" rows={2} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Mis. ditagih 2 minggu lagi"
+          <textarea id="catatan-titip" rows={2} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Mis. taruh di rak depan kasir"
             className="box-border w-full resize-y rounded-xl border border-edge bg-card px-3.5 py-3 text-[15px] leading-relaxed text-ink" />
         </Kartu>
         {galat && <p className="rounded-xl bg-bad-soft p-3 text-[13px] font-semibold text-bad-ink">{galat}</p>}

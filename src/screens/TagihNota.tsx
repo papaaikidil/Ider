@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, tagihNota } from '../lib/db';
-import { akhirHari, DAY, rp } from '../lib/format';
+import { akhirHari, DAY, hariPanjang, rp } from '../lib/format';
 import { useNav } from '../lib/nav';
 import { getSettings } from '../lib/settings';
 import { segarkanTokenDrive } from '../lib/drive';
@@ -34,6 +34,7 @@ export default function TagihNota({ notaId }: { notaId: number }) {
   const [cicil, setCicil] = useState(0);
   const [metode, setMetode] = useState<'tunai' | 'transfer'>('tunai');
   const [tempo, setTempo] = useState<number>();
+  const [tagihLagi, setTagihLagi] = useState<number>();
   const [titip, setTitip] = useState<Record<number, number>>({});
   const [ubahTitip, setUbahTitip] = useState(false); // false: titip berikutnya mengikuti sisa barang bagus
   const [lain, setLain] = useState(false);
@@ -51,7 +52,7 @@ export default function TagihNota({ notaId }: { notaId: number }) {
   const dibayar = mode === 'lunas' ? h.tagihan : mode === 'belum' ? 0 : Math.min(cicil, h.tagihan);
   const sisaUang = h.tagihan - dibayar;
   const siklus = toko.siklusHari ?? getSettings().siklus;
-  const tempoPakai = tempo ?? akhirHari(Date.now() + siklus * DAY);
+  const tagihLagiPakai = tagihLagi ?? akhirHari(Date.now() + siklus * DAY);
 
   // Barang yang ditinggal untuk titipan berikutnya: bawaan = sisa yang masih bagus.
   const sisaBaik = (pid: number) => h.baris.find((b) => b.produkId === pid)?.sisaBaik ?? 0;
@@ -65,6 +66,8 @@ export default function TagihNota({ notaId }: { notaId: number }) {
   const tinggalQty = titipLagi.reduce((a, i) => a + i.titip, 0);
   const pulangQty = baris.reduce((a, b) => a + Math.max(0, b.ada - nilaiTitip(b.produkId, b.ada)), 0);
   const baruQty = baris.reduce((a, b) => a + Math.max(0, nilaiTitip(b.produkId, b.ada) - b.ada), 0);
+  // jatuh tempo sisa bayar mengikuti tanggal tagih berikutnya, kecuali dipilih sendiri
+  const tempoPakai = tempo ?? (tinggalQty > 0 ? tagihLagiPakai : akhirHari(Date.now() + siklus * DAY));
   const aturSemua = (f: (b: (typeof baris)[number]) => number) => { setUbahTitip(true); setTitip(Object.fromEntries(baris.map((b) => [b.produkId, f(b)]))); };
 
   const simpan = async () => {
@@ -73,7 +76,7 @@ export default function TagihNota({ notaId }: { notaId: number }) {
     try {
       await tagihNota(notaId, {
         sisa: items.map((i) => ({ produkId: i.produkId, sisa: i.sisa ?? i.titip, rusak: i.rusak ?? 0 })),
-        bayar: dibayar, metode, jatuhTempo: sisaUang > 0 ? tempoPakai : undefined, catatan, titipLagi,
+        bayar: dibayar, metode, jatuhTempo: sisaUang > 0 ? tempoPakai : undefined, catatan, titipLagi, tagihLagi: tagihLagiPakai,
       });
       nav.ganti({ n: 'nota', notaId, baru: true });
     } catch (e) {
@@ -190,6 +193,13 @@ export default function TagihNota({ notaId }: { notaId: number }) {
             {baruQty > 0 && <p className="text-sub">Termasuk {baruQty} barang baru</p>}
             {pulangQty + h.totalRusak > 0 && <p className="text-sub">Dibawa pulang: {pulangQty} bagus{h.totalRusak ? ` + ${h.totalRusak} rusak` : ''}</p>}
           </div>
+          {tinggalQty > 0 && (
+            <div className="flex flex-col gap-2 border-t border-line2 pt-3">
+              <p className="text-[14.5px] font-bold">Kapan datang menagih lagi?</p>
+              <PilihTempo nilai={tagihLagiPakai} onUbah={setTagihLagi} siklusHari={siklus} hari={[3, 7, 14, 30]} label="Tanggal tagih" />
+              <p className="text-[12.5px] text-sub">Masuk jadwal Beranda pada <b className="text-ink">{hariPanjang(tagihLagiPakai)}</b>.</p>
+            </div>
+          )}
         </Bagian>
 
         <Bagian no={4} judul="Catatan di nota" sub="Boleh kosong. Ikut tercetak dan dibaca pemilik toko.">

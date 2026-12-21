@@ -19,6 +19,7 @@ import TagihNota from './screens/TagihNota';
 import Nota from './screens/Nota';
 import NotaLama from './screens/NotaLama';
 import TokoBaru from './screens/TokoBaru';
+import RingkasanToko from './screens/RingkasanToko';
 import DetailToko from './screens/DetailToko';
 
 const TABS: Tab[] = ['home', 'peta', 'toko', 'akun'];
@@ -99,6 +100,7 @@ export default function App() {
     case 'tagih': isi = <TagihNota key={layar.notaId} notaId={layar.notaId} />; break;
     case 'nota': isi = <Nota key={`${layar.notaId}-${layar.baru ? 1 : 0}`} notaId={layar.notaId} baru={layar.baru} />; break;
     case 'notaLama': isi = <NotaLama key={layar.kunjunganId} kunjunganId={layar.kunjunganId} />; break;
+    case 'ringkasan': isi = <RingkasanToko key={layar.jenis} jenis={layar.jenis} />; break;
     case 'tokoBaru': isi = <TokoBaru />; break;
     case 'detailToko': isi = <DetailToko tokoId={layar.tokoId} />; break;
   }

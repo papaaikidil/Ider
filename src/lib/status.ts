@@ -10,9 +10,12 @@ export interface TokoStatusInput {
   returTerakhir?: number; // 0..1
 }
 
+const awalHari = (w: number) => new Date(w).setHours(0, 0, 0, 0);
+
+/** Hari kalender sejak jatuh tempo: jatuh tempo Senin → Selasa telat 1 hari, Rabu telat 2 hari (jam berapa pun). */
 export function telatHari(t: TokoStatusInput, now = Date.now()): number {
   if (t.piutang <= 0 || t.jatuhTempo == null || now <= t.jatuhTempo) return 0;
-  return Math.max(1, Math.floor((now - t.jatuhTempo) / DAY));
+  return Math.max(1, Math.round((awalHari(now) - awalHari(t.jatuhTempo)) / DAY));
 }
 
 export function statusToko(t: TokoStatusInput, now = Date.now()): Status {

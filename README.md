@@ -93,11 +93,11 @@ Client ID bukan rahasia, aman disimpan di repo.
 
 Semua urusan barang dan uang ada di **nota**. Satu nota = satu titipan dan penagihannya.
 
-1. **Titip barang** (halaman toko, atau tombol utama bila toko belum punya titipan): isi jumlah barang yang ditinggal. Nota dibuat dengan label **Belum ditagih**. Belum ada tagihan. Selama belum ditagih, isi titipan masih bisa diubah atau notanya dihapus.
+1. **Titip barang** (halaman toko, atau tombol utama bila toko belum punya titipan): isi jumlah barang yang ditinggal dan **kapan datang menagih** (tanggal tagih: jarak kunjungan toko, 3 hari, 1 minggu, 1 bulan, atau tanggal bebas). Nota dibuat dengan label **Belum ditagih**. Belum ada tagihan. Tanggal tagih tercetak di nota dan bisa diubah (*Ubah tanggal tagih*). Selama belum ditagih, isi titipan masih bisa diubah atau notanya dihapus.
 2. **Tagih nota** (kunjungan berikutnya): tombol utama toko berbunyi *Tagih nota IDR-…*, atau buka nota itu lalu ketuk *Tagih nota ini*. Di layar yang sama:
    - **Hitung sisa barang di rak** (termasuk yang rusak). Laku = dititip − sisa. Tagihan = laku × harga saat dititip. Yang rusak/kedaluwarsa ditarik dan tidak ditagih.
    - **Terima uang**: Lunas, Dicicil, atau Belum dibayar; tunai/transfer; jatuh tempo sisa (bawaan: jadwal kunjungan berikutnya).
-   - **Barang yang ditinggal di toko**: bawaan = sisa yang masih bagus. Bisa dibawa pulang sebagian/semua, ditambah barang baru, atau ditambah produk lain. Bila ada yang ditinggal, otomatis jadi **nota titip baru** (tertaut ke nota ini).
+   - **Barang yang ditinggal di toko**: bawaan = sisa yang masih bagus. Bisa dibawa pulang sebagian/semua, ditambah barang baru, atau ditambah produk lain. Bila ada yang ditinggal, otomatis jadi **nota titip baru** (tertaut ke nota ini), dengan pilihan **kapan datang menagih lagi**. Jatuh tempo sisa bayar ikut tanggal itu kecuali dipilih sendiri.
    - **Catatan di nota** (tercetak).
 3. **Pembayaran berikutnya**: buka nota yang sama → *Catat pembayaran* (sebagian atau lunasi). Jatuh tempo, catatan, dan pembatalan pembayaran juga di nota itu. *Batalkan penagihan* mengembalikan nota ke Belum ditagih bila salah hitung.
 
@@ -107,12 +107,18 @@ Label nota (`statusNota` di `src/lib/nota.ts`): Belum ditagih, Lunas, Dicicil, B
 
 **Data versi lama** (sebelum v0.4) dipindah otomatis saat aplikasi dibuka: barang di toko jadi satu nota *Belum ditagih*, piutang jadi satu nota *Piutang dari catatan sebelumnya* (jatuh tempo ikut). Kunjungan lama tetap bisa dibaca di halaman toko → *Riwayat versi lama*.
 
+## Beranda: jadwal kunjungan
+
+- **Jadwal kunjungan** dengan tab **Hari ini / Besok / Lusa**. Toko masuk jadwal pada tanggal paling awal dari: tanggal tagih nota titipnya, atau jatuh tempo sisa bayarnya. Jadwal yang terlewat tetap di **Hari ini** dengan tanda *Terlewat N hari*. Tiap toko menulis alasannya (*Tagih titipan Rp …*, *Sisa bayar Rp …*). Toko tanpa titipan dan tanpa sisa bayar dijadwalkan ulang sesuai jarak kunjungan (*Kunjungan rutin*).
+- Kartu **Lewat jatuh tempo** dan **Barang di toko** bisa diketuk: daftar toko yang telat bayar (total = angka di kartu), dan daftar toko yang barangnya masih dititip / belum ditagih (urut jadwal tagih).
+- Nota lama tanpa tanggal tagih memakai waktu titip + jarak kunjungan toko.
+
 ## Penilaian toko (wajib dijaga setiap pembaruan)
 
 Status toko (warna penanda dan label) dihitung di `src/lib/status.ts`:
 
 - **Prospek**: belum pernah ada kunjungan.
-- **Telat bayar**: piutang > 0 dan sudah lewat jatuh tempo. Jatuh tempo berlaku sampai akhir hari itu (23.59), jadi telat dihitung mulai besoknya.
+- **Telat bayar**: piutang > 0 dan sudah lewat jatuh tempo. Jatuh tempo berlaku sampai akhir hari itu (23.59), jadi telat dihitung mulai besoknya, per **hari kalender** (jatuh tempo Senin → Selasa telat 1, Rabu telat 2, jam berapa pun).
 - **Bermasalah** (merah): telat > 14 hari, atau retur ≥ 30% pada kunjungan terakhir.
 - **Perhatian** (kuning): telat ≥ 1 hari, atau laku < 30% pada kunjungan terakhir.
 - **Lancar** (hijau): selain itu.
@@ -123,6 +129,7 @@ Angka toko dihitung ulang dari semua notanya (`ringkasToko` di `src/lib/nota.ts`
 - **Jatuh tempo** = yang paling awal di antara nota yang masih bersisa. Lunas satu nota → jatuh tempo pindah ke nota berikutnya yang bersisa; semua lunas → tidak ada jatuh tempo.
 - **Barang di toko** = isi semua nota *Belum ditagih*.
 - **Kunjungan terakhir** = waktu titip atau tagih terbaru.
+- **Jadwal** = tanggal paling awal dari tanggal tagih nota titip dan jatuh tempo sisa bayar. Jadwal tidak mengubah warna toko; terlambat datang menagih hanya ditandai *Terlewat* di Beranda.
 - **Laku / retur terakhir** = dari penagihan terbaru (laku ÷ dititip, rusak ÷ dititip).
 
 Setiap fitur baru yang menyentuh titipan, penagihan, piutang, pembayaran, atau jatuh tempo wajib:

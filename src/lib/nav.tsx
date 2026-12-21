@@ -8,6 +8,7 @@ export type Layar =
   | { n: 'tagih'; notaId: number } // penagihan di nota yang sama
   | { n: 'nota'; notaId: number; baru?: boolean }
   | { n: 'notaLama'; kunjunganId: number } // catatan kunjungan versi lama (hanya baca)
+  | { n: 'ringkasan'; jenis: 'telat' | 'titip' } // daftar toko dari kartu Beranda
   | { n: 'tokoBaru' }
   | { n: 'detailToko'; tokoId: number };
 

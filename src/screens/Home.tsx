@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, isiDataContoh, jadwalBerikut, type Toko } from '../lib/db';
+import { db, isiDataContoh, jadwalBerikut, siklusToko, type Toko } from '../lib/db';
 import { akhirHari, DAY, hariPanjang, hariPendek, jam, jarakMeter, km, rp, rpJt, sapaan } from '../lib/format';
 import { cadangkanKeDriveSekarang, driveBisa, useDrive } from '../lib/drive';
 import { labelStatus, statusToko, telatHari, WARNA } from '../lib/status';
 import { useSettings } from '../lib/settings';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
+import { agendaNota, hariTerlewat, kelompokHari, sisaNota, type AgendaNota, type Hari, type Nota } from '../lib/nota';
 import { Dot, Icon, Kosong, Pill } from '../components/ui';
 import { BelumMasukToko } from '../components/Rekaman';
 import { TombolAksiToko } from '../components/NotaToko';
@@ -16,34 +17,61 @@ export function tokoJadwalHariIni(semua: Toko[], now = Date.now()): Toko[] {
   return semua.filter((t) => t.aktif && (jadwalBerikut(t) ?? Infinity) <= batas);
 }
 
+interface BarisJadwal { t: Toko; jadwal: number; alasan: AgendaNota[] }
+
+/** Toko aktif yang dijadwalkan hari ini (termasuk yang terlewat), besok, dan lusa, beserta alasannya. */
+export function jadwalTigaHari(semua: Toko[], notas: Nota[], now = Date.now()): Record<Hari, BarisJadwal[]> {
+  const hasil: Record<Hari, BarisJadwal[]> = { hariIni: [], besok: [], lusa: [] };
+  for (const t of semua) {
+    if (!t.aktif) continue;
+    const jadwal = jadwalBerikut(t);
+    if (jadwal === undefined) continue;
+    const k = kelompokHari(jadwal, now);
+    if (!k) continue;
+    // semua alasan datang sampai akhir hari kelompoknya (mis. Hari ini: sisa bayar yang terlewat + titipan yang ditagih hari ini)
+    const akhirIni = akhirHari(now), akhirBesok = akhirHari(akhirIni + 1);
+    const batas = k === 'hariIni' ? akhirIni : k === 'besok' ? akhirBesok : akhirHari(akhirBesok + 1);
+    const alasan = notas.filter((n) => n.tokoId === t.id)
+      .map((n) => agendaNota(n, siklusToko(t))).filter((a): a is AgendaNota => !!a && a.tanggal <= batas).sort((a, b) => a.tanggal - b.tanggal);
+    hasil[k].push({ t, jadwal, alasan });
+  }
+  return hasil;
+}
+
+const LABEL_HARI: Record<Hari, string> = { hariIni: 'Hari ini', besok: 'Besok', lusa: 'Lusa' };
+
 export default function Home() {
   const nav = useNav();
   const s = useSettings();
   const drv = useDrive();
   const { pos } = usePosisi();
   const semua = useLiveQuery(() => db.toko.toArray(), []);
+  const notas = useLiveQuery(() => db.nota.toArray(), []);
   const nProduk = useLiveQuery(async () => (await db.produk.toArray()).filter((p) => p.aktif).length, []);
+  const [tab, setTab] = useState<Hari>('hariIni');
   const [semuaBaris, setSemuaBaris] = useState(false);
   const now = Date.now();
 
-  const { hari, tagihanHari, lewat, lewatNilai, stokNilai, stokToko } = useMemo(() => {
+  const perkiraan = (t: Toko) => t.piutang + Math.round((t.stokNilai * (t.lakuTerakhir ?? 0.5)) / 500) * 500;
+  const { grup, tagihanHari, lewat, lewatNilai, stokNilai, stokToko } = useMemo(() => {
     const aktif = (semua ?? []).filter((t) => t.aktif);
     const jarak = (t: Toko) => (pos ? jarakMeter(pos, t) : 0);
-    const hari = tokoJadwalHariIni(aktif, now).sort((a, b) => (pos ? jarak(a) - jarak(b) : (jadwalBerikut(a) ?? 0) - (jadwalBerikut(b) ?? 0)));
-    const perkiraan = (t: Toko) => t.piutang + Math.round((t.stokNilai * (t.lakuTerakhir ?? 0.5)) / 500) * 500;
+    const grup = jadwalTigaHari(aktif, notas ?? [], now);
+    for (const k of Object.keys(grup) as Hari[]) grup[k].sort((a, b) => (pos && k === 'hariIni' ? jarak(a.t) - jarak(b.t) : a.jadwal - b.jadwal));
     const lewatList = aktif.filter((t) => telatHari(t, now) > 0);
     return {
-      hari,
-      tagihanHari: hari.reduce((a, t) => a + perkiraan(t), 0),
+      grup,
+      tagihanHari: grup.hariIni.reduce((a, b) => a + perkiraan(b.t), 0),
       lewat: lewatList.length,
-      lewatNilai: lewatList.reduce((a, t) => a + t.piutang, 0),
+      // sama dengan total di layar "Lewat jatuh tempo": hanya sisa nota yang sudah lewat jatuh temponya
+      lewatNilai: (notas ?? []).filter((n) => aktif.some((t) => t.id === n.tokoId) && sisaNota(n) > 0 && n.jatuhTempo !== undefined && n.jatuhTempo < now).reduce((a, n) => a + sisaNota(n), 0),
       stokNilai: aktif.reduce((a, t) => a + t.stokNilai, 0),
       stokToko: aktif.filter((t) => t.stokQty > 0).length,
     };
-  }, [semua, pos, now]);
+  }, [semua, notas, pos, now]);
 
-  const perkiraan = (t: Toko) => t.piutang + Math.round((t.stokNilai * (t.lakuTerakhir ?? 0.5)) / 500) * 500;
-  const tampil = semuaBaris ? hari : hari.slice(0, 3);
+  const daftar = grup[tab];
+  const tampil = semuaBaris ? daftar : daftar.slice(0, 4);
   const tentu = (t: Toko) => (pos ? `${km(jarakMeter(pos, t))}` : '');
   const waktuCad = (w: number) => `${hariPendek(w)} ${jam(w)}`;
   const lamaCad = !s.lastBackup || now - s.lastBackup > 3 * DAY;
@@ -54,6 +82,10 @@ export default function Home() {
         : s.driveTerakhir ? `Tersimpan di Drive · ${waktuCad(s.driveTerakhir)}` : 'Drive terhubung'
     : s.lastBackup ? `Cadangan terakhir · ${waktuCad(s.lastBackup)}` : 'Belum ada cadangan';
   const cadAman = viaDrive ? !drv.tertunda : !lamaCad;
+  const teksAlasan = (b: BarisJadwal) => {
+    const bagian = b.alasan.map((a) => (a.jenis === 'tagih' ? `Tagih titipan ${rp(a.nilai)}` : `Sisa bayar ${rp(a.nilai)}`));
+    return bagian.length ? bagian.join(' · ') : 'Kunjungan rutin';
+  };
 
   return (
     <div className="flex flex-col gap-3.5 px-5 pb-24 pt-5">
@@ -88,7 +120,7 @@ export default function Home() {
               <path d="M0 52 C 70 44, 140 34, 196 6" fill="none" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
             </svg>
             <div className="flex flex-col gap-0.5">
-              <p className="text-[13px] font-semibold">Perkiraan tagihan hari ini · {hari.length} toko</p>
+              <p className="text-[13px] font-semibold">Perkiraan tagihan hari ini · {grup.hariIni.length} toko</p>
               <p className="text-[30px] font-extrabold tracking-[-0.02em]">{rp(tagihanHari)}</p>
             </div>
             <button type="button" onClick={() => nav.tab('peta', undefined)} className="inline-flex h-11 items-center gap-2 self-start rounded-xl border-0 bg-card px-4 text-[14px] font-bold text-accent">
@@ -97,49 +129,58 @@ export default function Home() {
           </section>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5 rounded-2xl border border-line bg-card p-3.5">
-              <div className="flex size-8 items-center justify-center rounded-[10px] bg-bad-soft text-bad-ink"><Icon n="alert" w={2.2} /></div>
+            <button type="button" onClick={() => nav.buka({ n: 'ringkasan', jenis: 'telat' })} className="flex flex-col items-start gap-1.5 rounded-2xl border border-line bg-card p-3.5 text-left text-ink">
+              <div className="flex w-full items-center justify-between"><div className="flex size-8 items-center justify-center rounded-[10px] bg-bad-soft text-bad-ink"><Icon n="alert" w={2.2} /></div><span className="text-sub"><Icon n="next" s={18} /></span></div>
               <p className="text-[12.5px] font-semibold text-sub">Lewat jatuh tempo</p>
               <p className="text-[17px] font-extrabold text-bad-ink">{rp(lewatNilai)}</p>
               <p className="text-[12px] text-mute">di {lewat} toko</p>
-            </div>
-            <div className="flex flex-col gap-1.5 rounded-2xl border border-line bg-card p-3.5">
-              <div className="flex size-8 items-center justify-center rounded-[10px] bg-accent-soft text-accent"><Icon n="store" /></div>
+            </button>
+            <button type="button" onClick={() => nav.buka({ n: 'ringkasan', jenis: 'titip' })} className="flex flex-col items-start gap-1.5 rounded-2xl border border-line bg-card p-3.5 text-left text-ink">
+              <div className="flex w-full items-center justify-between"><div className="flex size-8 items-center justify-center rounded-[10px] bg-accent-soft text-accent"><Icon n="store" /></div><span className="text-sub"><Icon n="next" s={18} /></span></div>
               <p className="text-[12.5px] font-semibold text-sub">Barang di toko</p>
               <p className="text-[17px] font-extrabold">{rpJt(stokNilai)}</p>
-              <p className="text-[12px] text-mute">di {stokToko} toko</p>
-            </div>
+              <p className="text-[12px] text-mute">di {stokToko} toko · belum ditagih</p>
+            </button>
           </div>
 
           <section className="flex flex-col gap-2.5">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-[17px] font-bold">Kunjungan hari ini</h2>
-              <p className="text-[13px] font-semibold text-sub">{hari.length} toko</p>
+            <h2 className="text-[17px] font-bold">Jadwal kunjungan</h2>
+            <div role="tablist" aria-label="Hari" className="grid grid-cols-3 gap-1 rounded-xl bg-field p-1">
+              {(['hariIni', 'besok', 'lusa'] as Hari[]).map((k) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setSemuaBaris(false); }}
+                  className={`h-10 rounded-lg border-0 text-[13.5px] font-bold ${tab === k ? 'bg-card text-ink shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'bg-transparent text-sub'}`}>
+                  {LABEL_HARI[k]} <span className={tab === k ? 'text-accent' : ''}>{grup[k].length}</span>
+                </button>
+              ))}
             </div>
-            {hari.length === 0 ? (
+            {daftar.length === 0 ? (
               <div className="rounded-2xl border border-line bg-card p-4 text-[13.5px] text-sub">
-                Tidak ada toko yang jatuh jadwal hari ini. Semua toko ada di tab Peta atau Toko.
+                {tab === 'hariIni' ? 'Tidak ada toko yang dijadwalkan hari ini.' : `Belum ada toko yang dijadwalkan ${LABEL_HARI[tab].toLowerCase()} (${hariPendek(akhirHari(now + (tab === 'besok' ? 1 : 2) * DAY))}).`}
+                {' '}Jadwal dibuat dari tanggal tagih di nota titip dan jatuh tempo bayar.
                 {nProduk === 0 && <span className="mt-2 block font-semibold text-warn-ink">Daftar produk masih kosong. Isi dulu di menu Akun.</span>}
               </div>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-line bg-card">
-                {tampil.map((t, i) => {
+                {tampil.map((b, i) => {
+                  const { t } = b;
                   const st = labelStatus(t, now);
-                  const sub = [t.pemilik, tentu(t), i === 0 ? 'berikutnya' : ''].filter(Boolean).join(' · ');
+                  const lw = hariTerlewat(b.jadwal, now);
+                  const sub = [t.pemilik, tentu(t)].filter(Boolean).join(' · ');
                   return (
                     <div key={t.id} className={i > 0 ? 'border-t border-line2' : ''}>
-                      <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className="flex w-full items-center gap-3 border-0 bg-transparent px-3.5 py-3 text-left">
+                      <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className="flex w-full items-center gap-3 border-0 bg-transparent px-3.5 py-3 text-left text-ink">
                         <Dot warna={WARNA[statusToko(t, now)]} />
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <p className="truncate text-[15px] font-bold">{t.nama}</p>
-                          <p className="truncate text-[12.5px] text-mute">{sub}</p>
+                          <p className="truncate text-[12.5px] text-sub">{teksAlasan(b)}</p>
+                          {(sub || lw > 0) && <p className="truncate text-[12px] text-mute">{lw > 0 && <b className="text-bad-ink">Terlewat {lw} hari · </b>}{sub}</p>}
                         </div>
                         <div className="flex flex-col items-end gap-1">
                           <p className="text-[14px] font-bold">{rp(perkiraan(t))}</p>
                           <Pill bg={st.bg} fg={st.fg}>{st.teks}</Pill>
                         </div>
                       </button>
-                      {i === 0 && (
+                      {i === 0 && tab === 'hariIni' && (
                         <div className="px-3.5 pb-3.5">
                           <TombolAksiToko tokoId={t.id!} tinggi={44} />
                         </div>
@@ -147,9 +188,9 @@ export default function Home() {
                     </div>
                   );
                 })}
-                {hari.length > 3 && (
+                {daftar.length > 4 && (
                   <button type="button" onClick={() => setSemuaBaris(!semuaBaris)} className="h-11 w-full border-0 border-t border-line2 bg-card text-[14px] font-bold text-accent">
-                    {semuaBaris ? 'Ringkas' : `Lihat ${hari.length - 3} toko lainnya`}
+                    {semuaBaris ? 'Ringkas' : `Lihat ${daftar.length - 4} toko lainnya`}
                   </button>
                 )}
               </div>
