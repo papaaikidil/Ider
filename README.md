@@ -45,11 +45,13 @@ Server tile resmi OpenStreetMap (`tile.openstreetmap.org`) tidak boleh dipakai u
 
 ## Catatan kunjungan
 
-Di layar Bayar, Titipan pertama, dan Detail toko ada kolom catatan (diketik; untuk bicara, pakai ikon mikrofon di keyboard HP). Catatan tampil di Detail toko dan catatan terbaru di kartu toko pada peta. Catatan tidak ikut ke nota.
+Catatan bisa ditulis dari tombol **+ → Tulis catatan** (lalu pilih tokonya, atau Nanti saja), dari halaman toko (**Tulis catatan**), dan di layar Bayar / Titipan pertama. Untuk bicara, pakai ikon mikrofon di keyboard HP. Catatan tidak ikut ke nota.
+
+Di halaman toko, bagian **Catatan & rekaman** menampilkan semua catatan dan rekaman toko itu, terbaru di atas, masing-masing dengan hari, tanggal, dan jam. Ketuk satu untuk membukanya (salin, pindah toko, hapus; rekaman bisa diputar dan dikirim ke Gemini). Catatan terbaru juga tampil di kartu toko pada peta. Catatan dan rekaman yang belum dimasukkan ke toko muncul di Beranda.
 
 ## Rekaman suara dan Gemini
 
-Tombol **+** di kanan bawah (Hari ini, Peta, Toko) berisi **Mulai merekam** dan **Tambah toko baru**.
+Tombol **+** di kanan bawah (Hari ini, Peta, Toko) berisi **Mulai merekam**, **Tulis catatan**, dan **Tambah toko baru**.
 
 1. Mulai merekam: centang pernyataan bahwa orang yang direkam sudah tahu dan setuju, lalu Mulai. Selama merekam ada pita merah di atas layar (Jeda/Lanjut, Selesai).
 2. Selesai: pilih toko tempat rekaman disimpan (toko terdekat di atas bila GPS aktif), atau **Nanti saja**. Rekaman yang belum masuk toko muncul di Beranda.

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import * as P from './perekam';
 import { db } from './db';
+import { bukaPilihToko } from './pilihToko';
 
 /**
  * Status perekam untuk seluruh aplikasi. Rekaman dimulai dari tombol + tanpa memilih toko;
@@ -11,7 +12,6 @@ interface S {
   mulai: number; // waktu bagian rekaman terakhir dimulai
   terkumpul: number; // durasi sebelum jeda terakhir
   galat?: string;
-  menunggu?: number; // id rekaman yang sedang dipilihkan tokonya
 }
 
 let s: S = { status: 'idle', mulai: 0, terkumpul: 0 };
@@ -60,7 +60,8 @@ export async function berhentiRekam(): Promise<void> {
     const h = await P.selesaiRekam();
     const dur = h.durasiMs ?? kira;
     const id = await db.rekaman.add({ tokoId: 0, waktu: Date.now() - dur, durasiMs: dur, mime: h.mime, audio: h.audio, status: 'baru' });
-    set({ status: 'idle', terkumpul: 0, menunggu: id });
+    set({ status: 'idle', terkumpul: 0 });
+    bukaPilihToko('rekaman', id);
   } catch (e) {
     set({ status: 'idle', terkumpul: 0, galat: e instanceof Error ? e.message : 'Gagal menyimpan rekaman' });
   }
@@ -71,12 +72,6 @@ export async function batalRekam() {
   set({ status: 'idle', terkumpul: 0 });
 }
 
-export const bukaPilihToko = (rekamanId: number) => set({ menunggu: rekamanId });
-export const tutupPilihToko = () => set({ menunggu: undefined });
-export async function masukkanKeToko(rekamanId: number, tokoId: number) {
-  await db.rekaman.update(rekamanId, { tokoId });
-  set({ menunggu: undefined });
-}
 export const hapusGalat = () => set({ galat: undefined });
 
 /** APK: bila layanan perekam masih jalan (mis. tampilan dimuat ulang), sambungkan lagi statusnya. */

@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Rekaman } from '../lib/db';
-import { hariPendek, jam, jarakMeter, km } from '../lib/format';
+import { jarakMeter, km, waktuLengkap } from '../lib/format';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { perekamAsli } from '../lib/perekam';
 import { BATAS_GEMINI_MS, kirimKeGemini } from '../lib/gemini';
-import {
-  berhentiRekam, bukaPilihToko, durasiMs, format, hapusGalat, jedaRekam, lanjutRekam,
-  masukkanKeToko, mulaiRekam, tutupPilihToko, useRekam,
-} from '../lib/rekamStatus';
-import { Icon, useBlobUrl } from './ui';
+import { berhentiRekam, durasiMs, format, hapusGalat, jedaRekam, lanjutRekam, mulaiRekam, useRekam } from '../lib/rekamStatus';
+import { bukaPilihToko, buangItem, masukkanKeToko, tutupPilihToko, useMenunggu } from '../lib/pilihToko';
+import { Icon, Lapisan, useBlobUrl } from './ui';
+import { LembarCatatan } from './Catatan';
 
 function useDetik(aktif = true) {
   const [n, setN] = useState(Date.now());
@@ -20,21 +19,6 @@ function useDetik(aktif = true) {
     return () => clearInterval(t);
   }, [aktif]);
   return n;
-}
-
-/* Lapisan di atas layar (menu, lembar bawah). Berada di dalam bingkai aplikasi, di atas peta. */
-function Lapisan({ tutup, children, bawah = true, z = 'z-[1200]' }: { tutup: () => void; children: React.ReactNode; bawah?: boolean; z?: string }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') tutup(); };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [tutup]);
-  return (
-    <div className={`absolute inset-0 ${z} flex flex-col ${bawah ? 'justify-end' : ''}`}>
-      <button type="button" aria-label="Tutup" onClick={tutup} className="absolute inset-0 border-0 bg-[rgba(15,23,42,0.45)] p-0" />
-      {children}
-    </div>
-  );
 }
 
 /* ---------- Tombol + ---------- */
@@ -51,8 +35,9 @@ export function TombolTambah() {
   const tersembunyi = useSembunyi();
   const [menu, setMenu] = useState(false);
   const [lembar, setLembar] = useState(false);
+  const [catatan, setCatatan] = useState(false);
   const merekam = r.status !== 'idle';
-  if (tersembunyi && !menu && !lembar) return null;
+  if (tersembunyi && !menu && !lembar && !catatan) return null;
 
   const aksi = 'flex items-center gap-3 self-end rounded-full border-0 bg-card py-2 pl-2 pr-4 text-[14.5px] font-bold text-ink shadow-[0_4px_14px_rgba(15,23,42,0.25)]';
   return (
@@ -69,6 +54,9 @@ export function TombolTambah() {
                 <span className="flex size-10 items-center justify-center rounded-full bg-[#DC2626] text-white"><Icon n="mic" s={20} /></span> Mulai merekam
               </button>
             )}
+            <button type="button" className={aksi} onClick={() => { setMenu(false); setCatatan(true); }}>
+              <span className="flex size-10 items-center justify-center rounded-full bg-[#0F766E] text-white"><Icon n="note" s={20} /></span> Tulis catatan
+            </button>
             <button type="button" className={aksi} onClick={() => { setMenu(false); nav.buka({ n: 'tokoBaru' }); }}>
               <span className="flex size-10 items-center justify-center rounded-full bg-accent text-white"><Icon n="camera" s={20} /></span> Tambah toko baru
             </button>
@@ -80,6 +68,7 @@ export function TombolTambah() {
         <span className={`transition-transform ${menu ? 'rotate-45' : ''}`}><Icon n={merekam && !menu ? 'mic' : 'plus'} s={26} w={2.4} /></span>
       </button>
       {lembar && <LembarMulaiRekam tutup={() => setLembar(false)} />}
+      {catatan && <LembarCatatan tutup={() => setCatatan(false)} />}
     </>
   );
 }
@@ -149,14 +138,19 @@ export function GalatRekam() {
   );
 }
 
-/* ---------- Pilih toko untuk rekaman ---------- */
+/* ---------- Pilih toko untuk rekaman / catatan ---------- */
 
-export function PilihTokoRekaman() {
-  const r = useRekam();
+export function PilihToko() {
+  const m = useMenunggu();
   const nav = useNav();
   const { pos } = usePosisi();
   const [q, setQ] = useState('');
-  const rek = useLiveQuery(() => (r.menunggu ? db.rekaman.get(r.menunggu) : undefined), [r.menunggu]);
+  const item = useLiveQuery(async () => {
+    if (!m) return undefined;
+    if (m.jenis === 'rekaman') { const r = await db.rekaman.get(m.id); return r && { waktu: r.waktu, info: `Rekaman · ${format(r.durasiMs)}` }; }
+    const c = await db.catatan.get(m.id);
+    return c && { waktu: c.waktu, info: c.teks };
+  }, [m?.jenis, m?.id]);
   const toko = useLiveQuery(() => db.toko.toArray(), []);
   const urut = useMemo(() => {
     const k = q.trim().toLowerCase();
@@ -165,15 +159,17 @@ export function PilihTokoRekaman() {
       .map((t) => ({ t, jarak: pos ? jarakMeter(pos, t) : undefined }))
       .sort((a, b) => (a.jarak ?? 0) - (b.jarak ?? 0) || a.t.nama.localeCompare(b.t.nama));
   }, [toko, q, pos]);
-  if (!r.menunggu || !rek) return null;
+  if (!m || !item) return null;
   const tutup = () => { setQ(''); tutupPilihToko(); };
+  const nama = m.jenis === 'rekaman' ? 'rekaman' : 'catatan';
 
   return (
     <Lapisan tutup={tutup}>
-      <section role="dialog" aria-label="Masukkan rekaman ke toko" className="pb-safe relative flex max-h-[85%] flex-col gap-3 rounded-t-3xl bg-card px-4 pb-4 pt-5">
-        <div className="flex flex-col gap-0.5 px-1">
-          <h2 className="text-[19px] font-extrabold">Masukkan rekaman ke toko mana?</h2>
-          <p className="text-[13px] text-sub">Rekaman {hariPendek(rek.waktu)} {jam(rek.waktu)} · {format(rek.durasiMs)}{pos ? ' · toko terdekat di atas' : ''}</p>
+      <section role="dialog" aria-label={`Masukkan ${nama} ke toko`} className="pb-safe relative flex max-h-[85%] flex-col gap-3 rounded-t-3xl bg-card px-4 pb-4 pt-5">
+        <div className="flex flex-col gap-1 px-1">
+          <h2 className="text-[19px] font-extrabold">Masukkan {nama} ke toko mana?</h2>
+          <p className="text-[12.5px] font-semibold text-sub">{waktuLengkap(item.waktu)}{pos ? ' · toko terdekat di atas' : ''}</p>
+          <p className="line-clamp-2 text-[13.5px] text-ink">{item.info}</p>
         </div>
         <label className="flex h-12 flex-none items-center gap-2 rounded-xl border border-edge px-3">
           <Icon n="search" s={18} />
@@ -183,7 +179,7 @@ export function PilihTokoRekaman() {
         <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-line">
           {urut.length === 0 && <p className="p-4 text-[13.5px] text-sub">Tidak ada toko yang cocok.</p>}
           {urut.map(({ t, jarak }, i) => (
-            <button key={t.id} type="button" onClick={() => { void masukkanKeToko(rek.id!, t.id!).then(() => { setQ(''); nav.buka({ n: 'detailToko', tokoId: t.id! }); }); }}
+            <button key={t.id} type="button" onClick={() => { void masukkanKeToko(m, t.id!).then(() => { setQ(''); nav.buka({ n: 'detailToko', tokoId: t.id! }); }); }}
               className={`flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-3 text-left ${i ? 'border-t border-line2' : ''}`}>
               <div className="min-w-0">
                 <p className="truncate text-[14.5px] font-bold text-ink">{t.nama}</p>
@@ -194,7 +190,7 @@ export function PilihTokoRekaman() {
           ))}
         </div>
         <div className="grid flex-none grid-cols-2 gap-2">
-          <button type="button" onClick={() => { if (confirm('Buang rekaman ini? Tidak bisa dikembalikan.')) { void db.rekaman.delete(rek.id!); tutup(); } }}
+          <button type="button" onClick={() => { if (confirm(`Buang ${nama} ini? Tidak bisa dikembalikan.`)) void buangItem(m).then(() => setQ('')); }}
             className="h-12 rounded-xl border border-edge bg-card text-[14px] font-bold text-bad-ink">Buang</button>
           <button type="button" onClick={tutup} className="h-12 rounded-xl border border-edge bg-card text-[14px] font-bold text-ink">Nanti saja</button>
         </div>
@@ -203,23 +199,28 @@ export function PilihTokoRekaman() {
   );
 }
 
-/** Di Beranda: rekaman yang belum dimasukkan ke toko. */
-export function RekamanTanpaToko() {
-  const r = useRekam();
-  const list = useLiveQuery(() => db.rekaman.where('tokoId').equals(0).sortBy('waktu'), []);
-  if (!list?.length || r.menunggu) return null;
+/** Di Beranda: rekaman dan catatan yang belum dimasukkan ke toko. */
+export function BelumMasukToko() {
+  const m = useMenunggu();
+  const data = useLiveQuery(async () => ({
+    rekaman: await db.rekaman.where('tokoId').equals(0).sortBy('waktu'),
+    catatan: await db.catatan.where('tokoId').equals(0).sortBy('waktu'),
+  }), []);
+  if (!data || m || (!data.rekaman.length && !data.catatan.length)) return null;
+  const bagian = [data.rekaman.length && `${data.rekaman.length} rekaman`, data.catatan.length && `${data.catatan.length} catatan`].filter(Boolean).join(' dan ');
+  const pertama = data.rekaman[0] ? { jenis: 'rekaman' as const, id: data.rekaman[0].id! } : { jenis: 'catatan' as const, id: data.catatan[0].id! };
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-warn-line bg-warn-soft px-3.5 py-3 text-warn-ink">
-      <Icon n="mic" s={20} />
-      <p className="min-w-0 flex-1 text-[13.5px] font-semibold">{list.length} rekaman belum dimasukkan ke toko</p>
-      <button type="button" onClick={() => bukaPilihToko(list[0].id!)} className="h-9 flex-none rounded-lg border-0 bg-card px-3 text-[13px] font-bold text-ink">Pilih toko</button>
+      <Icon n={pertama.jenis === 'rekaman' ? 'mic' : 'note'} s={20} />
+      <p className="min-w-0 flex-1 text-[13.5px] font-semibold">{bagian} belum dimasukkan ke toko</p>
+      <button type="button" onClick={() => bukaPilihToko(pertama.jenis, pertama.id)} className="h-9 flex-none rounded-lg border-0 bg-card px-3 text-[13px] font-bold text-ink">Pilih toko</button>
     </div>
   );
 }
 
-/* ---------- Rekaman di halaman toko ---------- */
+/* ---------- Isi rekaman (dipakai di daftar catatan & rekaman toko) ---------- */
 
-function KartuRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
+export function IsiRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
   const url = useBlobUrl(r.audio);
   const [pesan, setPesan] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -230,8 +231,7 @@ function KartuRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
     setSibuk(false);
   };
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-card p-3.5">
-      <p className="text-[13.5px] font-bold">{hariPendek(r.waktu)} · {jam(r.waktu)} · {format(r.durasiMs)}</p>
+    <div className="flex flex-col gap-2.5">
       {url && <audio controls src={url} className="h-10 w-full" />}
       <button type="button" disabled={sibuk} onClick={() => void keGemini()}
         className="flex h-11 items-center justify-center gap-2 rounded-xl border-0 bg-accent text-[14px] font-bold text-white disabled:opacity-50">
@@ -240,22 +240,10 @@ function KartuRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
       {panjang && <p className="text-[12px] leading-snug text-warn-ink">Lebih dari 10 menit. Gemini versi gratis hanya bisa memproses rekaman sampai 10 menit.</p>}
       {pesan && <p className="rounded-lg bg-accent-soft p-2.5 text-[12.5px] leading-snug">{pesan}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={() => bukaPilihToko(r.id!)} className="h-10 flex-1 rounded-lg border border-edge bg-card text-[13px] font-bold text-ink">Pindah toko</button>
+        <button type="button" onClick={() => bukaPilihToko('rekaman', r.id!)} className="h-10 flex-1 rounded-lg border border-edge bg-card text-[13px] font-bold text-ink">Pindah toko</button>
         <button type="button" onClick={() => { if (confirm('Hapus rekaman ini? Tidak bisa dikembalikan.')) void db.rekaman.delete(r.id!); }}
           className="h-10 flex-1 rounded-lg border border-edge bg-card text-[13px] font-bold text-bad-ink">Hapus</button>
       </div>
     </div>
   );
 }
-
-export function DaftarRekaman({ tokoId, namaToko }: { tokoId: number; namaToko: string }) {
-  const list = useLiveQuery(() => db.rekaman.where('tokoId').equals(tokoId).reverse().sortBy('waktu'), [tokoId]);
-  if (!list?.length) return null;
-  return (
-    <section className="flex flex-col gap-2.5">
-      <h2 className="text-[15px] font-bold">Rekaman suara</h2>
-      {list.map((r) => <KartuRekaman key={r.id} r={r} namaToko={namaToko} />)}
-    </section>
-  );
-}
-

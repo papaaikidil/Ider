@@ -25,6 +25,7 @@ const P: Record<string, ReactNode> = {
   play: <path d="M8 5v14l11-7z" />,
   sparkle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  note: (<><path d="M6 3h9l4 4v14H6z" /><path d="M9 11h7M9 15h7M9 19h4" /></>),
 };
 
 export function Icon({ n, s = 18, w = 2, className }: { n: keyof typeof P; s?: number; w?: number; className?: string }) {
@@ -160,3 +161,19 @@ export function Kosong({ judul, isi, children }: { judul: string; isi: string; c
     </div>
   );
 }
+
+/* Lapisan di atas layar (menu, lembar bawah). Berada di dalam bingkai aplikasi, di atas peta. */
+export function Lapisan({ tutup, children, bawah = true, z = 'z-[1200]' }: { tutup: () => void; children: ReactNode; bawah?: boolean; z?: string }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') tutup(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [tutup]);
+  return (
+    <div className={`absolute inset-0 ${z} flex flex-col ${bawah ? 'justify-end' : ''}`}>
+      <button type="button" aria-label="Tutup" onClick={tutup} className="absolute inset-0 border-0 bg-[rgba(15,23,42,0.45)] p-0" />
+      {children}
+    </div>
+  );
+}
+

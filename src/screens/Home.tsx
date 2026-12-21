@@ -8,7 +8,7 @@ import { useSettings } from '../lib/settings';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { Dot, Icon, Kosong, Pill } from '../components/ui';
-import { RekamanTanpaToko } from '../components/Rekaman';
+import { BelumMasukToko } from '../components/Rekaman';
 
 export function tokoJadwalHariIni(semua: Toko[], now = Date.now()): Toko[] {
   const batas = akhirHari(now);
@@ -71,7 +71,7 @@ export default function Home() {
         </button>
       </header>
 
-      <RekamanTanpaToko />
+      <BelumMasukToko />
 
       {semua && semua.filter((t) => t.aktif).length === 0 ? (
         <Kosong judul="Belum ada toko" isi="Mulai dengan memotret toko pertama. Lokasinya tercatat otomatis. Isi juga daftar produk di menu Akun.">

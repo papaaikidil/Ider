@@ -5,8 +5,7 @@ import { hariPendek, jam, nomorWa, rp } from '../lib/format';
 import { labelStatus } from '../lib/status';
 import { useNav } from '../lib/nav';
 import { Field, HeaderBack, Icon, inputCls, Kartu, Pill, TombolKedua, TombolUtama, useBlobUrl } from '../components/ui';
-import { DaftarRekaman } from '../components/Rekaman';
-import { CatatanBaru, DaftarCatatan } from '../components/Catatan';
+import { CatatanDanRekaman } from '../components/Riwayat';
 
 export default function DetailToko({ tokoId }: { tokoId: number }) {
   const nav = useNav();
@@ -59,8 +58,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
 
         {t.aktif && <TombolUtama tinggi={50} onClick={() => nav.buka({ n: 'kunjungan', tokoId })}><span>{punyaStok ? 'Mulai kunjungan' : 'Titip barang pertama'}</span><Icon n="next" w={2.2} /></TombolUtama>}
 
-        <CatatanBaru tokoId={tokoId} />
-        <DaftarCatatan tokoId={tokoId} />
+        <CatatanDanRekaman tokoId={tokoId} namaToko={t.nama} />
 
         <section className="flex flex-col gap-2">
           <h2 className="text-[15px] font-bold">Riwayat kunjungan</h2>
@@ -76,7 +74,6 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
           )}
         </section>
 
-        <DaftarRekaman tokoId={tokoId} namaToko={t.nama} />
 
         {ubah ? (
           <Kartu className="flex flex-col gap-3">

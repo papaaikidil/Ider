@@ -8,7 +8,7 @@ import { useSettings } from './lib/settings';
 import Sambutan from './screens/Sambutan';
 import { mulaiDrive } from './lib/drive';
 import { BottomNav } from './components/ui';
-import { GalatRekam, PilihTokoRekaman, PitaRekam, TombolTambah } from './components/Rekaman';
+import { GalatRekam, PilihToko, PitaRekam, TombolTambah } from './components/Rekaman';
 import { pulihkanStatusRekam } from './lib/rekamStatus';
 import Home from './screens/Home';
 import Peta from './screens/Peta';
@@ -108,7 +108,7 @@ export default function App() {
             {isTab(layar) && layar.n !== 'akun' && <TombolTambah />}
           </div>
           {isTab(layar) && <BottomNav />}
-          <PilihTokoRekaman />
+          <PilihToko />
           <GalatRekam />
         </div>
       </NavCtx.Provider>
