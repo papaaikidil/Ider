@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ekspor, impor, saatDataBerubah } from './db';
 import { getSettings, setSettings } from './settings';
+import { GOOGLE_CLIENT_ID } from '../config';
 
 /*
  * Cadangan otomatis ke Google Drive milik sales sendiri (versi web).
@@ -22,6 +23,7 @@ const KUNCI_TERTUNDA = 'ider.driveTertunda';
 const API = 'https://www.googleapis.com';
 
 export const driveBisa = () => !Capacitor.isNativePlatform();
+export const driveTersedia = () => driveBisa() && !!GOOGLE_CLIENT_ID;
 
 /* ---------- Status untuk tampilan ---------- */
 interface S { siap: boolean; sibuk: boolean; pesan: string; tertunda: boolean }
@@ -61,7 +63,7 @@ function muatSkrip(): Promise<void> {
 
 /** Siapkan Google lebih awal, supaya permintaan token bisa langsung saat tombol diketuk. */
 export async function siapkanDrive(): Promise<void> {
-  const id = getSettings().driveClientId.trim();
+  const id = GOOGLE_CLIENT_ID;
   if (!driveBisa() || !id) return;
   try {
     await muatSkrip();

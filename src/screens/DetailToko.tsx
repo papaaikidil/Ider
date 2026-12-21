@@ -77,7 +77,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
         </section>
 
         <PerekamLipat tokoId={tokoId} namaToko={t.nama} />
-        <DaftarRekaman tokoId={tokoId} namaToko={t.nama} />
+        <DaftarRekaman tokoId={tokoId} />
 
         {ubah ? (
           <Kartu className="flex flex-col gap-3">

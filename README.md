@@ -12,7 +12,7 @@ Spesifikasi lengkap ada di Project "app sales lapangan" (`spesifikasi-aplikasi-s
 - `src/index.css`: token desain (warna, huruf, mode terang/gelap). Ubah di sini, jangan di komponen
 - `src/lib/dikte.ts`: dikte suara (Web Speech di browser, plugin pengenal suara di APK)
 - `src/lib/drive.ts`: cadangan otomatis ke Google Drive
-- `worker/`: server kecil Cloudflare untuk transkrip (Whisper) dan ringkasan (Claude)
+- `src/config.ts`: kunci MapTiler dan Client ID Google yang ditanam
 
 ## Versi web (disarankan untuk dipakai sekarang)
 
@@ -32,22 +32,15 @@ npm test
 
 Manual lewat GitHub Actions (`.github/workflows/apk.yml`): tab Actions → Build APK → Run workflow. Hasilnya ada di tab Actions → run terbaru → Artifacts → `ider-debug-apk`. APK debug bisa langsung dipasang di HP (izinkan pasang dari sumber lain).
 
-Variabel opsional (Settings → Secrets and variables → Actions → Variables):
-
-| Nama | Isi |
-| --- | --- |
-| `VITE_TILE_URL` | alamat tile peta, mis. `https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=KUNCI` |
-| `VITE_TILE_ATTRIBUTION` | teks hak cipta peta dari penyedia |
-| `VITE_AI_URL` | alamat Worker (lihat di bawah) |
-| `VITE_GOOGLE_CLIENT_ID` | Client ID Google untuk cadangan Drive (lihat di bawah) |
-
-Semuanya juga bisa diisi langsung di aplikasi (menu Akun).
+Kunci yang dipakai aplikasi (MapTiler dan Client ID Google) ditanam di `src/config.ts`. Sales tidak mengisi apa pun. Untuk mengganti kunci, ubah file itu lalu push: web dan APK dibangun ulang otomatis. Jangan menaruh rahasia di file itu, karena isinya ikut ke situs publik.
 
 Secara lokal: `npm run sync` lalu buka folder `android/` di Android Studio.
 
 ## Peta
 
-Server tile resmi OpenStreetMap (`tile.openstreetmap.org`) tidak boleh dipakai untuk aplikasi seperti ini. Pakai MapTiler, Stadia, atau server tile sendiri. Perhatikan ketentuan paket gratis masing-masing, banyak yang hanya untuk non-komersial.
+Peta dasar dari MapTiler (kunci di `src/config.ts`). Kunci itu terlihat oleh siapa pun yang membuka situs, jadi wajib dibatasi di cloud.maptiler.com → API keys → **Allowed HTTP origins**: `papaaikidil.github.io`, ditambah `localhost` bila APK dipakai (APK membuka peta dari alamat itu).
+
+Server tile resmi OpenStreetMap (`tile.openstreetmap.org`) tidak boleh dipakai untuk aplikasi seperti ini. Paket gratis MapTiler hanya untuk pemakaian non-komersial; kalau Ider dijual, perlu paket berbayar.
 
 ## Catatan kunjungan dan dikte
 
@@ -78,29 +71,16 @@ Atur sekali (sekitar 10 menit, bisa dari HP tapi lebih nyaman di komputer):
 4. **Audience → Test users → Add users**: masukkan email Gmail yang akan dipakai (milik sendiri dan sales lain, maksimal 100). Biarkan status **Testing**.
 5. **Data access → Add or remove scopes**: centang `.../auth/drive.file`, **Update**, **Save**.
 6. **Clients → Create client**: jenis **Web application**, nama bebas. Di **Authorized JavaScript origins** isi `https://papaaikidil.github.io` (tanpa `/Ider/`, tanpa garis miring di akhir). Untuk uji di komputer tambahkan `http://localhost:5173`. **Create**, lalu salin **Client ID** (berakhiran `.apps.googleusercontent.com`).
-7. Tempel Client ID di Ider → Akun → Cadangan data → **Client ID Google**. Supaya tidak perlu ditempel di setiap HP, isi juga sebagai variabel repo `VITE_GOOGLE_CLIENT_ID` (lihat tabel di atas).
-8. Ketuk **Hubungkan Google Drive**, pilih akun, lalu izinkan. Karena aplikasi masih status Testing, Google menampilkan peringatan "belum diverifikasi": pilih **Lanjutkan**.
+7. Tanam Client ID di `src/config.ts` (`GOOGLE_CLIENT_ID`), lalu push.
+8. Di Ider → Akun → Cadangan data, ketuk **Hubungkan Google Drive**, pilih akun, lalu izinkan. Karena aplikasi masih status Testing, Google menampilkan peringatan "belum diverifikasi": pilih **Lanjutkan**.
 
 Client ID bukan rahasia, aman disimpan di repo.
 
 ## Rekaman percakapan (opsional)
 
-1. Rekaman dibuat dari layar kunjungan atau detail toko (tombol "Rekam percakapan dengan pemilik"). Pemilik toko harus diberi tahu dan setuju (ada kotak centang wajib). Selama merekam ada pita merah di atas layar.
-2. Transkrip dan ringkasan lewat Worker milik sendiri:
+Tombol "Rekam percakapan dengan pemilik" ada di layar kunjungan dan detail toko. Pemilik toko harus diberi tahu dan setuju (kotak centang wajib), dan selama merekam ada pita merah di atas layar. Rekaman tersimpan di HP, bisa diputar, dibagikan, dan dihapus. Tidak ada transkrip otomatis: jalur utama mencatat adalah dikte.
 
-```bash
-cd worker
-npx wrangler login
-npx wrangler secret put IDER_TOKEN          # kata sandi bebas
-npx wrangler secret put ANTHROPIC_API_KEY   # kunci API Anthropic
-npx wrangler deploy
-```
-
-Lalu isi alamat Worker dan kata sandi di Ider → Akun → Transkrip & ringkasan.
-
-Catatan: rekaman memakai plugin `capacitor-voice-recorder`. Android bisa menghentikan mikrofon saat aplikasi di latar belakang atau layar mati. Uji di HP sales sebelum diandalkan. Kalau terbukti putus, perlu foreground service dengan notifikasi tetap.
-
-Tanpa Worker, rekaman tetap tersimpan dengan status "Belum diproses" dan bisa diproses kapan saja setelah Worker diisi.
+Catatan: di APK rekaman memakai plugin `capacitor-voice-recorder`. Android bisa menghentikan mikrofon saat aplikasi di latar belakang atau layar mati.
 
 ## Titip ulang
 

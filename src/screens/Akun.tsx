@@ -5,9 +5,8 @@ import { rp } from '../lib/format';
 import { AKSEN, setSettings, useSettings } from '../lib/settings';
 import { bagikanBerkas, bukaBerkas } from '../lib/perangkat';
 import { usePosisi } from '../lib/posisi';
-import { PENYEDIA, tileAktif } from '../lib/peta';
 import { Field, inputCls, Kartu, TombolKedua, TombolUtama } from '../components/ui';
-import { cadangkanKeDriveSekarang, daftarCadanganDrive, driveBisa, hubungkanDrive, pulihkanDariDrive, putuskanDrive, siapkanDrive, useDrive, type BerkasCadangan } from '../lib/drive';
+import { cadangkanKeDriveSekarang, daftarCadanganDrive, driveBisa, driveTersedia, hubungkanDrive, pulihkanDariDrive, putuskanDrive, siapkanDrive, useDrive, type BerkasCadangan } from '../lib/drive';
 
 const Bagian = ({ judul, children, cat }: { judul: string; children: ReactNode; cat?: string }) => (
   <Kartu className="flex flex-col gap-3"><h2 className="text-[15px] font-bold">{judul}</h2>{children}{cat && <p className="text-[12px] leading-snug text-sub">{cat}</p>}</Kartu>
@@ -30,7 +29,7 @@ export default function Akun() {
   const [info, setInfo] = useState('');
   const drv = useDrive();
   const [daftarDrive, setDaftarDrive] = useState<BerkasCadangan[] | null>(null);
-  useEffect(() => { if (s.driveClientId) void siapkanDrive(); }, [s.driveClientId]);
+  useEffect(() => { if (driveTersedia()) void siapkanDrive(); }, []);
 
   const cadangkan = async () => {
     try {
@@ -95,41 +94,16 @@ export default function Akun() {
         <TombolKedua disabled={!baru.nama.trim() || !baru.harga} onClick={() => { void db.produk.add({ nama: baru.nama.trim(), harga: parseInt(baru.harga, 10), aktif: true }); setBaru({ nama: '', harga: '' }); }}>Tambah produk</TombolKedua>
       </Bagian>
 
-      <Bagian judul="Transkrip & ringkasan rekaman" cat="Rekaman dikirim ke server AI milikmu sendiri (Cloudflare Worker) untuk diubah jadi teks dan diringkas. Cara pasangnya ada di folder worker/ pada repo. Tanpa ini, rekaman tetap tersimpan di HP.">
-        <Field label="Alamat server"><input className={inputCls} value={s.aiUrl} onChange={(e) => setSettings({ aiUrl: e.target.value.trim() })} placeholder="https://ider-ai.namamu.workers.dev" /></Field>
-        <Field label="Kata sandi server"><input type="password" autoComplete="off" className={inputCls} value={s.aiToken} onChange={(e) => setSettings({ aiToken: e.target.value })} /></Field>
-      </Bagian>
-
-      <Bagian judul="Peta dasar" cat={PENYEDIA.find((x) => x.id === s.petaPenyedia)?.info ?? 'Pilih penyedia gambar peta. Server tile resmi OpenStreetMap tidak boleh dipakai untuk aplikasi seperti ini.'}>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Penyedia peta">
-          {PENYEDIA.map((x) => (
-            <button key={x.id} type="button" role="radio" aria-checked={s.petaPenyedia === x.id} onClick={() => setSettings({ petaPenyedia: x.id })}
-              className={`h-11 rounded-xl border px-1 text-[12.5px] font-bold ${s.petaPenyedia === x.id ? 'border-accent bg-accent-soft text-accent' : 'border-edge bg-card'}`}>{x.nama}</button>
-          ))}
-        </div>
-        {(s.petaPenyedia === 'maptiler' || s.petaPenyedia === 'stadia') && (
-          <Field label="Kunci API"><input className={inputCls} autoComplete="off" value={s.petaKunci} onChange={(e) => setSettings({ petaKunci: e.target.value.trim() })} placeholder="tempel kunci di sini" /></Field>
-        )}
-        {s.petaPenyedia === 'sendiri' && (<>
-          <Field label="Alamat tile"><input className={inputCls} value={s.tileUrl} onChange={(e) => setSettings({ tileUrl: e.target.value.trim() })} placeholder="https://…/{z}/{x}/{y}.png" /></Field>
-          <Field label="Teks hak cipta peta"><input className={inputCls} value={s.tileAttribution} onChange={(e) => setSettings({ tileAttribution: e.target.value })} placeholder="© penyedia peta" /></Field>
-        </>)}
-        <p className="text-[12.5px] font-semibold text-sub">{tileAktif(s) ? 'Peta aktif. Buka tab Peta untuk melihatnya.' : 'Peta belum aktif.'}</p>
-      </Bagian>
-
       <Bagian judul="Cadangan data" cat="Semua data ikut: toko, foto, kunjungan, catatan, dan rekaman.">
         <p className="text-[13px] text-sub">{s.lastBackup ? `Terakhir: ${new Date(s.lastBackup).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Belum pernah dicadangkan.'} · {nToko ?? 0} toko</p>
 
         {driveBisa() ? (
           <div className="flex flex-col gap-2.5 rounded-xl border border-line p-3">
             <p className="text-[14px] font-bold">Otomatis ke Google Drive</p>
-            {!s.driveTerhubung && !s.driveClientId && (
-              <p className="text-[12.5px] leading-snug text-sub">Perlu Client ID Google, diatur sekali saja. Langkahnya ada di README repo Ider, bagian "Cadangan Google Drive".</p>
+            {!s.driveTerhubung && !driveTersedia() && (
+              <p className="text-[12.5px] leading-snug text-sub">Belum dipasang di versi ini. Sementara, buat berkas cadangan di bawah lalu simpan ke Drive.</p>
             )}
-            {!s.driveTerhubung && (
-              <Field label="Client ID Google"><input className={inputCls} autoComplete="off" value={s.driveClientId} onChange={(e) => setSettings({ driveClientId: e.target.value.trim() })} placeholder="…apps.googleusercontent.com" /></Field>
-            )}
-            {!s.driveTerhubung && s.driveClientId && (
+            {!s.driveTerhubung && driveTersedia() && (
               <>
                 <TombolUtama tinggi={48} disabled={!drv.siap || drv.sibuk} onClick={() => void hubungkanDrive()}>{drv.siap ? 'Hubungkan Google Drive' : 'Menyiapkan Google…'}</TombolUtama>
                 <p className="text-[12px] leading-snug text-mute">Ider hanya bisa melihat berkas cadangan buatannya sendiri, bukan isi Drive lainnya.</p>
@@ -177,7 +151,7 @@ export default function Akun() {
         </Bagian>
       )}
       {(nToko ?? 0) > 0 && (
-        <Bagian judul="Mulai dari awal" cat="Menghapus semua toko, produk, stok, kunjungan, foto, dan rekaman di HP ini. Buat cadangan dulu kalau datanya asli.">
+        <Bagian judul="Mulai dari awal" cat="Menghapus semua toko, produk, stok, kunjungan, catatan, foto, dan rekaman di HP ini. Buat cadangan dulu kalau datanya asli.">
           <button type="button" className="h-12 rounded-xl border border-bad bg-card text-[14px] font-bold text-bad-ink"
             onClick={() => { if (confirm('Hapus SEMUA data di HP ini? Ini tidak bisa dibatalkan.')) void hapusSemua().then(() => setInfo('Semua data sudah dihapus.')); }}>Hapus semua data</button>
         </Bagian>

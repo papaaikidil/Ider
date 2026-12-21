@@ -4,15 +4,13 @@ import { tambahToko } from '../lib/db';
 import { jam, hariPendek } from '../lib/format';
 import { useNav } from '../lib/nav';
 import { ambilFoto, ambilPosisi, type Posisi } from '../lib/perangkat';
-import { useSettings } from '../lib/settings';
 import { tileAktif } from '../lib/peta';
 import { segarkanTokenDrive } from '../lib/drive';
 import { Field, Footer, HeaderBack, Icon, inputCls, TombolUtama, useBlobUrl } from '../components/ui';
 
 function MiniPeta({ pos, onGeser }: { pos: Posisi; onGeser: (p: Posisi) => void }) {
   const el = useRef<HTMLDivElement>(null);
-  const s = useSettings();
-  const tl = tileAktif(s);
+  const tl = tileAktif();
   const cb = useRef(onGeser);
   cb.current = onGeser;
   const acuan = useRef(pos);

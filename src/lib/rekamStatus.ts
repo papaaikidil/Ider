@@ -1,7 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import * as P from './perekam';
-import { prosesRekaman } from './ai';
-import { getSettings } from './settings';
 
 /** Status perekam berlaku di seluruh aplikasi: rekaman tetap jalan walau pindah layar. */
 interface S { status: 'idle' | 'rekam' | 'jeda'; tokoId?: number; namaToko?: string; mulai: number; terkumpul: number; galat?: string }
@@ -38,11 +36,10 @@ export async function lanjutRekam() {
 
 export async function berhentiRekam(): Promise<number | undefined> {
   if (s.status === 'idle' || s.tokoId == null) return;
-  const { tokoId, namaToko } = s;
+  const { tokoId } = s;
   try {
     const id = await P.selesaiRekam(tokoId);
     set({ status: 'idle', tokoId: undefined, namaToko: undefined, terkumpul: 0 });
-    if (getSettings().aiUrl) void prosesRekaman(id, namaToko ?? '');
     return id;
   } catch (e) {
     set({ status: 'idle', galat: e instanceof Error ? e.message : 'Gagal menyimpan rekaman' });

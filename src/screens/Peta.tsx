@@ -35,7 +35,7 @@ type Filter = 'hari' | 'lewat' | 'semua';
 export default function Peta({ pilih }: { pilih?: number }) {
   const nav = useNav();
   const s = useSettings();
-  const tl = tileAktif(s);
+  const tl = tileAktif();
   const { pos } = usePosisi();
   const semua = useLiveQuery(() => db.toko.toArray(), []);
   const [filter, setFilter] = useState<Filter>('hari');
@@ -124,7 +124,7 @@ export default function Peta({ pilih }: { pilih?: number }) {
           ))}
         </div>
         {!tl && !toko && (
-          <button type="button" onClick={() => nav.tab('akun')} className="pointer-events-auto self-start rounded-xl bg-warn-soft px-3 py-2 text-left text-[12px] font-semibold text-warn-ink">Peta dasar belum diatur. Ketuk untuk mengisi di Akun.</button>
+          <p className="pointer-events-auto self-start rounded-xl bg-warn-soft px-3 py-2 text-[12px] font-semibold text-warn-ink">Gambar peta belum dipasang. Penanda toko tetap bisa dipakai.</p>
         )}
       </div>
 
