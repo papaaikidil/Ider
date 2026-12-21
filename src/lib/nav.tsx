@@ -1,13 +1,13 @@
 import { createContext, useContext } from 'react';
-import type { ModeBayar, } from './hitung';
 
 export type Tab = 'home' | 'peta' | 'toko' | 'akun';
 
 export type Layar =
   | { n: Tab; pilih?: number }
-  | { n: 'kunjungan'; tokoId: number }
-  | { n: 'bayar'; tokoId: number; items: { produkId: number; nama: string; harga: number; lalu: number; ditemukan: number; rusak: number }[]; mode?: ModeBayar }
-  | { n: 'nota'; kunjunganId: number; baru?: boolean }
+  | { n: 'titip'; tokoId: number; notaId?: number } // titip barang baru, atau ubah titipan nota yang belum ditagih
+  | { n: 'tagih'; notaId: number } // penagihan di nota yang sama
+  | { n: 'nota'; notaId: number; baru?: boolean }
+  | { n: 'notaLama'; kunjunganId: number } // catatan kunjungan versi lama (hanya baca)
   | { n: 'tokoBaru' }
   | { n: 'detailToko'; tokoId: number };
 

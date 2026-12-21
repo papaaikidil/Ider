@@ -1,6 +1,6 @@
 // Service worker Ider: simpan berkas aplikasi supaya bisa dibuka tanpa sinyal.
 // Naikkan VERSI setiap kali ingin memaksa pembaruan cache.
-const VERSI = 'ider-v4';
+const VERSI = 'ider-v5';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSI).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon-192.png'])));

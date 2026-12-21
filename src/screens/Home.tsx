@@ -9,6 +9,7 @@ import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { Dot, Icon, Kosong, Pill } from '../components/ui';
 import { BelumMasukToko } from '../components/Rekaman';
+import { TombolAksiToko } from '../components/NotaToko';
 
 export function tokoJadwalHariIni(semua: Toko[], now = Date.now()): Toko[] {
   const batas = akhirHari(now);
@@ -29,7 +30,7 @@ export default function Home() {
     const aktif = (semua ?? []).filter((t) => t.aktif);
     const jarak = (t: Toko) => (pos ? jarakMeter(pos, t) : 0);
     const hari = tokoJadwalHariIni(aktif, now).sort((a, b) => (pos ? jarak(a) - jarak(b) : (jadwalBerikut(a) ?? 0) - (jadwalBerikut(b) ?? 0)));
-    const perkiraan = (t: Toko) => t.piutang + Math.round(t.stokNilai * (t.lakuTerakhir ?? 0.5));
+    const perkiraan = (t: Toko) => t.piutang + Math.round((t.stokNilai * (t.lakuTerakhir ?? 0.5)) / 500) * 500;
     const lewatList = aktif.filter((t) => telatHari(t, now) > 0);
     return {
       hari,
@@ -41,7 +42,7 @@ export default function Home() {
     };
   }, [semua, pos, now]);
 
-  const perkiraan = (t: Toko) => t.piutang + Math.round(t.stokNilai * (t.lakuTerakhir ?? 0.5));
+  const perkiraan = (t: Toko) => t.piutang + Math.round((t.stokNilai * (t.lakuTerakhir ?? 0.5)) / 500) * 500;
   const tampil = semuaBaris ? hari : hari.slice(0, 3);
   const tentu = (t: Toko) => (pos ? `${km(jarakMeter(pos, t))}` : '');
   const waktuCad = (w: number) => `${hariPendek(w)} ${jam(w)}`;
@@ -140,9 +141,7 @@ export default function Home() {
                       </button>
                       {i === 0 && (
                         <div className="px-3.5 pb-3.5">
-                          <button type="button" onClick={() => nav.buka({ n: 'kunjungan', tokoId: t.id! })} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border-0 bg-accent text-[15px] font-bold text-white">
-                            <span>Mulai kunjungan</span><Icon n="next" w={2.2} />
-                          </button>
+                          <TombolAksiToko tokoId={t.id!} tinggi={44} />
                         </div>
                       )}
                     </div>

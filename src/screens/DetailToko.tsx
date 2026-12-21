@@ -1,28 +1,26 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Kunjungan } from '../lib/db';
-import { labelBayar, statusNota } from '../lib/hitung';
+import { db } from '../lib/db';
 import { hariPendek, jam, nomorWa, rp } from '../lib/format';
 import { labelStatus } from '../lib/status';
 import { useNav } from '../lib/nav';
 import { Field, HeaderBack, Icon, inputCls, Kartu, Pill, TombolKedua, TombolUtama, useBlobUrl } from '../components/ui';
 import { CatatanDanRekaman } from '../components/Riwayat';
+import { DaftarNota, tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
 
 export default function DetailToko({ tokoId }: { tokoId: number }) {
   const nav = useNav();
   const t = useLiveQuery(() => db.toko.get(tokoId), [tokoId]);
-  const riwayat = useLiveQuery(() => db.kunjungan.where('tokoId').equals(tokoId).reverse().sortBy('waktu'), [tokoId]);
-  const bayarToko = useLiveQuery(() => db.bayar.where('tokoId').equals(tokoId).toArray(), [tokoId]);
+  const notas = useNotaToko(tokoId);
+  const lama = useLiveQuery(() => db.kunjungan.where('tokoId').equals(tokoId).reverse().sortBy('waktu'), [tokoId]);
+  const [lihatLama, setLihatLama] = useState(false);
   const foto = useBlobUrl(t?.foto);
   const [ubah, setUbah] = useState(false);
   const [f, setF] = useState({ nama: '', pemilik: '', hp: '', alamat: '', siklus: '' });
-  if (!t) return null;
+  if (!t || !notas) return null;
 
   const st = labelStatus(t);
-  const bulan = new Date(); bulan.setDate(1); bulan.setHours(0, 0, 0, 0);
-  const bulanIni = (riwayat ?? []).filter((k) => k.waktu >= bulan.getTime()).reduce((a, k) => a + k.tagihan, 0);
-  const terakhir = riwayat?.[0];
-  const punyaStok = t.stokQty > 0 || (riwayat?.length ?? 0) > 0;
+  const bulanIni = tagihanBulanIni(notas);
 
   const mulaiUbah = () => { setF({ nama: t.nama, pemilik: t.pemilik, hp: t.hp, alamat: t.alamat, siklus: t.siklusHari ? String(t.siklusHari) : '' }); setUbah(true); };
   const simpanUbah = async () => {
@@ -30,12 +28,6 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
     setUbah(false);
   };
 
-  /** Status bayar tiap nota, sama dengan yang tercetak di nota (riwayat urut terbaru dulu). */
-  const ringkasBayar = (k: Kunjungan, terbaru: boolean) => {
-    const cicil = (bayarToko ?? []).filter((b) => b.kunjunganId === k.id).reduce((a, b) => a + b.jumlah, 0);
-    const st = statusNota(k, cicil, terbaru);
-    return st.status === 'dicicil' || st.status === 'belum' ? `${labelBayar[st.status]}, sisa ${rp(st.sisaKini)}` : labelBayar[st.status];
-  };
   const linkCls = 'flex h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-card text-[13.5px] font-bold text-ink no-underline';
   return (
     <div className="flex h-full flex-col">
@@ -56,7 +48,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
             <div key={l} className="flex flex-col gap-[3px] rounded-xl bg-field p-2.5"><p className="text-[11.5px] font-semibold text-sub">{l}</p><p className="text-[14px] font-extrabold">{v}</p></div>
           ))}
         </div>
-        {terakhir && <p className="text-[12.5px] text-sub">Terakhir {hariPendek(terakhir.waktu)} · dibayar {rp(terakhir.dibayar)}</p>}
+        {t.kunjunganTerakhir && <p className="text-[12.5px] text-sub">Kunjungan terakhir {hariPendek(t.kunjunganTerakhir)}</p>}
 
         <div className="grid grid-cols-3 gap-2">
           <a href={t.hp ? `tel:${t.hp}` : undefined} aria-disabled={!t.hp} className={`${linkCls} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="phone" /> Telepon</a>
@@ -64,23 +56,30 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
           <a href={`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}&travelmode=driving`} target="_blank" rel="noopener noreferrer" className={linkCls}><Icon n="route" /> Rute</a>
         </div>
 
-        {t.aktif && <TombolUtama tinggi={50} onClick={() => nav.buka({ n: 'kunjungan', tokoId })}><span>{punyaStok ? 'Mulai kunjungan' : 'Titip barang pertama'}</span><Icon n="next" w={2.2} /></TombolUtama>}
+        {t.aktif && <TombolAksiToko tokoId={tokoId} />}
+
+        <DaftarNota tokoId={tokoId} notas={notas} />
 
         <CatatanDanRekaman tokoId={tokoId} namaToko={t.nama} />
 
-        <section className="flex flex-col gap-2">
-          <h2 className="text-[15px] font-bold">Riwayat kunjungan</h2>
-          {!riwayat?.length ? <p className="text-[13px] text-sub">Belum ada kunjungan.</p> : (
-            <div className="overflow-hidden rounded-2xl border border-line bg-card">
-              {riwayat.map((k, i) => (
-                <button key={k.id} type="button" onClick={() => nav.buka({ n: 'nota', kunjunganId: k.id! })} className={`flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-3 text-left ${i ? 'border-t border-line2' : ''}`}>
-                  <div className="min-w-0"><p className="text-[14px] font-bold">{hariPendek(k.waktu)} · {jam(k.waktu)}</p><p className="truncate text-[12.5px] text-mute">{k.titipanAwal ? 'Titipan pertama' : `Tagihan ${rp(k.tagihan)} · ${ringkasBayar(k, i === 0)}`}</p></div>
-                  <span className="text-[12.5px] font-bold text-accent">Nota</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
+        {(lama?.length ?? 0) > 0 && (
+          <section className="flex flex-col gap-2">
+            <button type="button" onClick={() => setLihatLama(!lihatLama)} aria-expanded={lihatLama} className="flex h-10 items-center justify-between border-0 bg-transparent p-0 text-left">
+              <span className="text-[14px] font-bold text-sub">Riwayat versi lama ({lama!.length})</span>
+              <span className="text-[13px] font-bold text-accent">{lihatLama ? 'Tutup' : 'Lihat'}</span>
+            </button>
+            {lihatLama && (
+              <div className="overflow-hidden rounded-2xl border border-line bg-card">
+                {lama!.map((k, i) => (
+                  <button key={k.id} type="button" onClick={() => nav.buka({ n: 'notaLama', kunjunganId: k.id! })} className={`flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-3 text-left ${i ? 'border-t border-line2' : ''}`}>
+                    <div className="min-w-0"><p className="text-[14px] font-bold">{hariPendek(k.waktu)} · {jam(k.waktu)}</p><p className="truncate text-[12.5px] text-mute">{k.titipanAwal ? 'Titipan pertama' : `Tagihan ${rp(k.tagihan)}`}</p></div>
+                    <Icon n="next" s={18} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
 
         {ubah ? (

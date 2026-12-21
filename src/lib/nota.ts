@@ -1,0 +1,165 @@
+/*
+ * Nota adalah pusat alur titip-tagih:
+ *   1. Titip barang  → nota dibuat, status "titip" (barang ada di toko, belum ditagih)
+ *   2. Tagih nota    → sisa barang di rak dihitung; laku = titip − sisa; tagihan = laku × harga
+ *   3. Pembayaran    → saat menagih dan cicilan berikutnya, semuanya dicatat di nota yang sama
+ * Semua angka toko (piutang, jatuh tempo, barang di toko, laku/retur terakhir) dihitung ulang dari nota
+ * lewat ringkasToko(), supaya penilaian toko selalu konsisten dengan isi nota.
+ */
+
+export interface ItemNota {
+  produkId: number;
+  nama: string;
+  harga: number; // harga saat dititip
+  titip: number; // jumlah yang dititipkan di nota ini
+  sisa?: number; // diisi saat ditagih: masih ada di rak (termasuk yang rusak)
+  rusak?: number; // dari sisa: rusak/kedaluwarsa, ditarik, tidak ditagih
+}
+
+export interface PembayaranNota { waktu: number; jumlah: number; metode: 'tunai' | 'transfer' }
+
+export interface Nota {
+  id?: number;
+  tokoId: number;
+  nomor: string;
+  dibuat: number; // waktu titip
+  items: ItemNota[];
+  status: 'titip' | 'ditagih';
+  ditagih?: number; // waktu ditagih
+  tagihan: number; // 0 sebelum ditagih
+  pembayaran: PembayaranNota[];
+  jatuhTempo?: number; // akhir hari batas bayar sisa (hilang bila lunas)
+  tempoAwal?: number; // jatuh tempo yang dipilih, untuk dikembalikan bila pembayaran dibatalkan
+  catatan?: string; // tercetak di nota
+  sisaBarang?: 'titip' | 'pulang'; // nasib sisa barang bagus setelah ditagih
+  lanjutan?: number; // id nota titip baru yang berisi sisa barang
+  asal?: number; // id nota sebelumnya bila nota ini berisi sisa barang
+  saldoAwal?: boolean; // piutang lama yang dipindahkan dari versi sebelumnya
+}
+
+/* ---------- Penagihan ---------- */
+
+export interface BarisTagih extends ItemNota { sisa: number; rusak: number; laku: number; subtotal: number; sisaBaik: number; lebih: boolean }
+
+/** Hitung tagihan dari sisa barang di rak. Sisa lebih dari titipan ditandai (salah hitung). */
+export function hitungTagih(items: ItemNota[]) {
+  const baris: BarisTagih[] = items.map((i) => {
+    const sisa = Math.max(0, i.sisa ?? i.titip);
+    const rusak = Math.max(0, Math.min(i.rusak ?? 0, sisa));
+    const lebih = sisa > i.titip;
+    const laku = lebih ? 0 : i.titip - sisa;
+    return { ...i, sisa, rusak, laku, subtotal: laku * i.harga, sisaBaik: sisa - rusak, lebih };
+  });
+  const jumlah = (f: (b: BarisTagih) => number) => baris.reduce((a, b) => a + f(b), 0);
+  return {
+    baris,
+    tagihan: jumlah((b) => b.subtotal),
+    totalTitip: jumlah((b) => b.titip),
+    totalLaku: jumlah((b) => b.laku),
+    totalRusak: jumlah((b) => b.rusak),
+    sisaBaikQty: jumlah((b) => b.sisaBaik),
+    sisaBaikNilai: jumlah((b) => b.sisaBaik * b.harga),
+    adaLebih: baris.some((b) => b.lebih),
+  };
+}
+
+export const totalDibayar = (n: Pick<Nota, 'pembayaran'>) => n.pembayaran.reduce((a, p) => a + p.jumlah, 0);
+export const sisaNota = (n: Pick<Nota, 'tagihan' | 'pembayaran' | 'status'>) => (n.status === 'ditagih' ? Math.max(0, n.tagihan - totalDibayar(n)) : 0);
+export const nilaiTitip = (n: Pick<Nota, 'items'>) => n.items.reduce((a, i) => a + i.titip * i.harga, 0);
+export const qtyTitip = (n: Pick<Nota, 'items'>) => n.items.reduce((a, i) => a + i.titip, 0);
+
+export type StatusNota = 'titip' | 'lunas' | 'dicicil' | 'belum' | 'tanpa';
+
+export function statusNota(n: Pick<Nota, 'status' | 'tagihan' | 'pembayaran'>): StatusNota {
+  if (n.status === 'titip') return 'titip';
+  if (n.tagihan <= 0) return 'tanpa';
+  const dibayar = totalDibayar(n);
+  if (dibayar >= n.tagihan) return 'lunas';
+  return dibayar > 0 ? 'dicicil' : 'belum';
+}
+
+export const LABEL_NOTA: Record<StatusNota, string> = {
+  titip: 'Belum ditagih', lunas: 'Lunas', dicicil: 'Dicicil', belum: 'Belum dibayar', tanpa: 'Tidak ada yang laku',
+};
+
+/** Pembayaran baru tidak boleh melebihi sisa; lunas menghapus jatuh tempo. */
+export function bayarNota(n: Pick<Nota, 'tagihan' | 'pembayaran' | 'status' | 'jatuhTempo'>, jumlah: number, metode: 'tunai' | 'transfer', waktu = Date.now()) {
+  const bayar = Math.max(0, Math.min(Math.round(jumlah), sisaNota(n)));
+  const pembayaran = bayar > 0 ? [...n.pembayaran, { waktu, jumlah: bayar, metode }] : n.pembayaran;
+  const sisa = Math.max(0, n.tagihan - pembayaran.reduce((a, p) => a + p.jumlah, 0));
+  return { bayar, pembayaran, jatuhTempo: sisa > 0 ? n.jatuhTempo : undefined };
+}
+
+/* ---------- Ringkasan toko (dasar penilaian) ---------- */
+
+export interface RingkasToko {
+  piutang: number;
+  jatuhTempo?: number;
+  stokQty: number;
+  stokNilai: number;
+  kunjunganTerakhir?: number;
+  lakuTerakhir?: number;
+  returTerakhir?: number;
+}
+
+/**
+ * Angka toko dari semua notanya:
+ * - piutang: jumlah sisa semua nota yang sudah ditagih
+ * - jatuh tempo: yang paling awal di antara nota yang masih bersisa (penentu "telat")
+ * - barang di toko: semua nota yang belum ditagih
+ * - laku/retur terakhir: dari nota yang terakhir ditagih (penentu "lambat laku" dan "retur tinggi")
+ * - kunjungan terakhir: titip atau tagih paling akhir (penentu jadwal)
+ */
+export function ringkasToko(notas: Nota[]): RingkasToko {
+  let piutang = 0, stokQty = 0, stokNilai = 0;
+  let jatuhTempo: number | undefined, kunjunganTerakhir: number | undefined;
+  let terakhirTagih: Nota | undefined;
+  for (const n of notas) {
+    const sisa = sisaNota(n);
+    piutang += sisa;
+    if (sisa > 0) {
+      const jt = n.jatuhTempo ?? n.ditagih ?? n.dibuat;
+      jatuhTempo = jatuhTempo === undefined ? jt : Math.min(jatuhTempo, jt);
+    }
+    if (n.status === 'titip') { stokQty += qtyTitip(n); stokNilai += nilaiTitip(n); }
+    kunjunganTerakhir = Math.max(kunjunganTerakhir ?? 0, n.dibuat, n.ditagih ?? 0);
+    if (n.status === 'ditagih' && !n.saldoAwal && (!terakhirTagih || (n.ditagih ?? 0) > (terakhirTagih.ditagih ?? 0))) terakhirTagih = n;
+  }
+  let lakuTerakhir: number | undefined, returTerakhir: number | undefined;
+  if (terakhirTagih) {
+    const h = hitungTagih(terakhirTagih.items);
+    lakuTerakhir = h.totalTitip ? h.totalLaku / h.totalTitip : undefined;
+    returTerakhir = h.totalTitip ? h.totalRusak / h.totalTitip : undefined;
+  }
+  return { piutang, jatuhTempo, stokQty, stokNilai, kunjunganTerakhir, lakuTerakhir, returTerakhir };
+}
+
+/* ---------- Pemindahan data versi lama ---------- */
+
+interface TokoLama { id?: number; piutang: number; jatuhTempo?: number; kunjunganTerakhir?: number; dibuat: number }
+interface StokLama { tokoId: number; produkId: number; qty: number }
+interface ProdukLama { id?: number; nama: string; harga: number }
+
+/**
+ * Versi lama menyimpan stok per toko dan saldo piutang tanpa nota. Dipindah menjadi:
+ * - satu nota "belum ditagih" berisi barang yang ada di toko
+ * - satu nota "piutang lama" (sudah ditagih, belum dibayar) bila ada piutang
+ */
+export function notaDariDataLama(toko: TokoLama[], stok: StokLama[], produk: ProdukLama[], nomor: (waktu: number) => string): Nota[] {
+  const hasil: Nota[] = [];
+  for (const t of toko) {
+    const items: ItemNota[] = stok.filter((s) => s.tokoId === t.id && s.qty > 0).flatMap((s) => {
+      const p = produk.find((x) => x.id === s.produkId);
+      return p ? [{ produkId: s.produkId, nama: p.nama, harga: p.harga, titip: s.qty }] : [];
+    });
+    const waktu = t.kunjunganTerakhir ?? t.dibuat;
+    if (items.length) hasil.push({ tokoId: t.id!, nomor: nomor(waktu), dibuat: waktu, items, status: 'titip', tagihan: 0, pembayaran: [] });
+    if (t.piutang > 0) {
+      hasil.push({
+        tokoId: t.id!, nomor: nomor(waktu), dibuat: waktu, items: [], status: 'ditagih', ditagih: waktu,
+        tagihan: t.piutang, pembayaran: [], jatuhTempo: t.jatuhTempo, saldoAwal: true, catatan: 'Piutang dari catatan sebelumnya',
+      });
+    }
+  }
+  return hasil;
+}

@@ -172,7 +172,7 @@ export default function Akun() {
             onClick={() => { if (confirm('Hapus SEMUA data di HP ini? Ini tidak bisa dibatalkan.')) void hapusSemua().then(() => setInfo('Semua data sudah dihapus.')); }}>Hapus semua data</button>
         </Bagian>
       )}
-      <p className="text-center text-[12px] text-mute">Ider 0.3 · data tersimpan di HP ini</p>
+      <p className="text-center text-[12px] text-mute">Ider 0.4 · data tersimpan di HP ini</p>
     </div>
   );
 }

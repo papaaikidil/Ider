@@ -14,14 +14,29 @@ import Home from './screens/Home';
 import Peta from './screens/Peta';
 import DaftarToko from './screens/DaftarToko';
 import Akun from './screens/Akun';
-import Kunjungan from './screens/Kunjungan';
-import Bayar from './screens/Bayar';
+import TitipBarang from './screens/TitipBarang';
+import TagihNota from './screens/TagihNota';
 import Nota from './screens/Nota';
+import NotaLama from './screens/NotaLama';
 import TokoBaru from './screens/TokoBaru';
 import DetailToko from './screens/DetailToko';
 
 const TABS: Tab[] = ['home', 'peta', 'toko', 'akun'];
 const isTab = (l: Layar): l is Extract<Layar, { n: Tab }> => (TABS as string[]).includes(l.n);
+
+/** Mundur satu layar. Nota yang baru disimpan juga menutup nota yang sama di bawahnya,
+ *  supaya kembali ke tempat mulai (Hari ini, Peta, atau halaman toko), bukan ke layar hitung. */
+function mundur(t: Layar[]): Layar[] {
+  const atas = t[t.length - 1];
+  let sisa = t.slice(0, -1);
+  if (atas.n === 'nota' && atas.baru) {
+    while (sisa.length) {
+      const b = sisa[sisa.length - 1];
+      if ((b.n === 'nota' && b.notaId === atas.notaId) || b.n === 'tagih' || b.n === 'titip') sisa = sisa.slice(0, -1); else break;
+    }
+  }
+  return sisa.length ? sisa : [{ n: 'home' }];
+}
 
 export default function App() {
   const s = useSettings();
@@ -52,11 +67,7 @@ export default function App() {
   useEffect(() => { mulaiDrive(); void pulihkanStatusRekam(); }, []);
 
   const kembali = useCallback(() => {
-    setTumpuk((t) => {
-      const atas = t[t.length - 1];
-      if (atas.n === 'nota' && atas.baru) return [{ n: 'home' }]; // nota baru selesai → kembali ke Hari ini, bukan ke layar hitung
-      return t.length > 1 ? t.slice(0, -1) : t;
-    });
+    setTumpuk((t) => (t.length > 1 || (t[0].n === 'nota' && t[0].baru) ? mundur(t) : t));
   }, []);
 
   const nav = useMemo<Nav>(() => ({
@@ -70,7 +81,7 @@ export default function App() {
   useEffect(() => {
     const h = Capp.addListener('backButton', () => {
       setTumpuk((t) => {
-        if (t.length > 1 || t[0].n !== 'home') { const a = t[t.length - 1]; return a.n === 'nota' && a.baru ? [{ n: 'home' }] : t.length > 1 ? t.slice(0, -1) : [{ n: 'home' }]; }
+        if (t.length > 1 || t[0].n !== 'home') return mundur(t);
         void Capp.exitApp();
         return t;
       });
@@ -84,9 +95,10 @@ export default function App() {
     case 'peta': isi = <Peta key={layar.pilih ?? 'peta'} pilih={layar.pilih} />; break;
     case 'toko': isi = <DaftarToko />; break;
     case 'akun': isi = <Akun />; break;
-    case 'kunjungan': isi = <Kunjungan tokoId={layar.tokoId} />; break;
-    case 'bayar': isi = <Bayar tokoId={layar.tokoId} items={layar.items} />; break;
-    case 'nota': isi = <Nota key={layar.kunjunganId} kunjunganId={layar.kunjunganId} baru={layar.baru} />; break;
+    case 'titip': isi = <TitipBarang key={`${layar.tokoId}-${layar.notaId ?? 'baru'}`} tokoId={layar.tokoId} notaId={layar.notaId} />; break;
+    case 'tagih': isi = <TagihNota key={layar.notaId} notaId={layar.notaId} />; break;
+    case 'nota': isi = <Nota key={`${layar.notaId}-${layar.baru ? 1 : 0}`} notaId={layar.notaId} baru={layar.baru} />; break;
+    case 'notaLama': isi = <NotaLama key={layar.kunjunganId} kunjunganId={layar.kunjunganId} />; break;
     case 'tokoBaru': isi = <TokoBaru />; break;
     case 'detailToko': isi = <DetailToko tokoId={layar.tokoId} />; break;
   }

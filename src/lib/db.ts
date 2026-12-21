@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { akhirHari, DAY, nomorNota } from './format';
-import { hitungKunjungan, terapkanBayar, titipBaru, type ItemHitung, type ModeBayar } from './hitung';
+import type { ItemHitung, ModeBayar } from './hitung';
+import { bayarNota, hitungTagih, notaDariDataLama, ringkasToko, type ItemNota, type Nota } from './nota';
 import { getSettings } from './settings';
 
 export interface Toko {
@@ -23,6 +24,8 @@ export interface Toko {
   returTerakhir?: number;
   stokQty: number;
   stokNilai: number;
+  /** Riwayat dari versi sebelum nota, supaya penilaian toko lama tidak hilang. */
+  lama?: { kunjunganTerakhir?: number; lakuTerakhir?: number; returTerakhir?: number };
 }
 
 export interface Produk { id?: number; nama: string; harga: number; aktif: boolean }
@@ -91,6 +94,7 @@ class IderDB extends Dexie {
   rekaman!: Table<Rekaman, number>;
   catatan!: Table<Catatan, number>;
   bayar!: Table<Bayar, number>;
+  nota!: Table<Nota, number>;
   constructor() {
     super('ider');
     this.version(1).stores({
@@ -102,6 +106,18 @@ class IderDB extends Dexie {
     });
     this.version(2).stores({ catatan: '++id, tokoId, kunjunganId, waktu' });
     this.version(3).stores({ bayar: '++id, tokoId, kunjunganId, waktu' });
+    // v4: alur berbasis nota. Stok dan piutang lama dipindah menjadi nota.
+    this.version(4).stores({ nota: '++id, tokoId, status, dibuat' }).upgrade(async (tx) => {
+      const toko = await tx.table('toko').toArray();
+      const stok = await tx.table('stok').toArray();
+      const produk = await tx.table('produk').toArray();
+      let urut = 900;
+      const notas = notaDariDataLama(toko, stok, produk, (w) => nomorNota(w, ++urut));
+      await tx.table('nota').bulkAdd(notas);
+      for (const t of toko) {
+        await tx.table('toko').update(t.id, { lama: { kunjunganTerakhir: t.kunjunganTerakhir, lakuTerakhir: t.lakuTerakhir, returTerakhir: t.returTerakhir } });
+      }
+    });
   }
 }
 
@@ -134,7 +150,7 @@ export const saatDataBerubah = (f: () => void) => { pendengarUbah.add(f); return
 let sedangImpor = false; // data hasil pulihkan tidak perlu langsung dicadangkan ulang
 export function tandaiBerubah(): void { setTimeout(() => { if (!sedangImpor) pendengarUbah.forEach((f) => f()); }, 0); }
 // Penting: hook 'creating' memakai nilai kembalian sebagai kunci baru, jadi fungsi ini harus mengembalikan undefined.
-for (const tb of [db.toko, db.produk, db.stok, db.kunjungan, db.rekaman, db.catatan, db.bayar] as unknown as Table<unknown, unknown>[]) {
+for (const tb of [db.toko, db.produk, db.stok, db.kunjungan, db.rekaman, db.catatan, db.bayar, db.nota] as unknown as Table<unknown, unknown>[]) {
   tb.hook('creating', () => { tandaiBerubah(); });
   tb.hook('updating', () => { tandaiBerubah(); });
   tb.hook('deleting', () => { tandaiBerubah(); });
@@ -159,142 +175,181 @@ export async function tambahToko(d: Pick<Toko, 'nama' | 'pemilik' | 'hp' | 'alam
   return db.toko.add({ ...d, aktif: true, dibuat: Date.now(), piutang: 0, stokQty: 0, stokNilai: 0 });
 }
 
-export interface InputSimpan {
-  tokoId: number;
-  items: ItemHitung[];
-  isiUlang: boolean;
-  mode: ModeBayar;
-  sebagian: number;
+/* ---------- Nota: titip → tagih → bayar ---------- */
+
+const awalHari = (w: number) => new Date(w).setHours(0, 0, 0, 0);
+
+/** Nomor nota berikutnya hari itu (IDR-YYYYMMDD-NNN). */
+const KUNCI_NOMOR = 'ider.nomorNota';
+/** Nomor nota tidak pernah dipakai ulang, juga setelah nota dihapus (gambarnya mungkin sudah terkirim). */
+async function nomorBaru(waktu: number): Promise<string> {
+  const awalan = nomorNota(waktu, 0).slice(0, -3);
+  const hariIni = await db.nota.where('dibuat').aboveOrEqual(awalHari(waktu)).toArray();
+  const dariDb = Math.max(0, ...hariIni.filter((n) => n.nomor.startsWith(awalan)).map((n) => parseInt(n.nomor.slice(awalan.length), 10) || 0));
+  const lama = await db.kunjungan.where('waktu').aboveOrEqual(awalHari(waktu)).count();
+  let tercatat = 0;
+  try { tercatat = (JSON.parse(localStorage.getItem(KUNCI_NOMOR) ?? '{}') as Record<string, number>)[awalan] ?? 0; } catch { /* abaikan */ }
+  const n = Math.max(dariDb, lama, tercatat) + 1;
+  try { localStorage.setItem(KUNCI_NOMOR, JSON.stringify({ [awalan]: n })); } catch { /* abaikan */ }
+  return nomorNota(waktu, n);
+}
+
+/**
+ * Hitung ulang semua angka toko dari notanya. Dipanggil di dalam transaksi setiap kali nota berubah,
+ * jadi penilaian toko (telat, lambat laku, retur tinggi, jadwal) selalu sesuai isi nota.
+ */
+export async function hitungUlangToko(tokoId: number) {
+  const toko = await db.toko.get(tokoId);
+  if (!toko) return;
+  const r = ringkasToko(await db.nota.where('tokoId').equals(tokoId).toArray());
+  const lama = toko.lama;
+  await db.toko.update(tokoId, {
+    piutang: r.piutang,
+    jatuhTempo: r.jatuhTempo,
+    stokQty: r.stokQty,
+    stokNilai: r.stokNilai,
+    kunjunganTerakhir: Math.max(r.kunjunganTerakhir ?? 0, lama?.kunjunganTerakhir ?? 0) || undefined,
+    lakuTerakhir: r.lakuTerakhir ?? lama?.lakuTerakhir,
+    returTerakhir: r.returTerakhir ?? lama?.returTerakhir,
+  });
+}
+
+const tabelNota = () => [db.nota, db.toko, db.kunjungan] as const;
+
+/** Titip barang: membuat nota baru berstatus "belum ditagih". */
+export async function buatNotaTitip(tokoId: number, items: ItemNota[], catatan?: string, asal?: number): Promise<number> {
+  const isi = items.filter((i) => i.titip > 0).map(({ produkId, nama, harga, titip }) => ({ produkId, nama, harga, titip }));
+  if (!isi.length) throw new Error('Belum ada barang yang dititip');
+  return db.transaction('rw', [...tabelNota()], async () => {
+    const waktu = Date.now();
+    const id = await db.nota.add({ tokoId, nomor: await nomorBaru(waktu), dibuat: waktu, items: isi, status: 'titip', tagihan: 0, pembayaran: [], catatan: catatan?.trim() || undefined, asal });
+    if (asal) await db.nota.update(asal, { lanjutan: id, sisaBarang: 'titip' });
+    await hitungUlangToko(tokoId);
+    return id;
+  });
+}
+
+/** Ubah isi titipan selama belum ditagih (salah hitung saat titip). */
+export async function ubahTitipan(notaId: number, items: ItemNota[], catatan?: string) {
+  const isi = items.filter((i) => i.titip > 0).map(({ produkId, nama, harga, titip }) => ({ produkId, nama, harga, titip }));
+  if (!isi.length) throw new Error('Belum ada barang yang dititip');
+  await db.transaction('rw', [...tabelNota()], async () => {
+    const n = await db.nota.get(notaId);
+    if (!n || n.status !== 'titip') throw new Error('Nota yang sudah ditagih tidak bisa diubah titipannya');
+    await db.nota.update(notaId, { items: isi, catatan: catatan?.trim() || undefined });
+    await hitungUlangToko(n.tokoId);
+  });
+}
+
+/** Hapus nota titip yang salah buat (hanya bila belum ditagih). */
+export async function hapusNotaTitip(notaId: number) {
+  await db.transaction('rw', [...tabelNota()], async () => {
+    const n = await db.nota.get(notaId);
+    if (!n || n.status !== 'titip') throw new Error('Nota yang sudah ditagih tidak bisa dihapus');
+    await db.nota.delete(notaId);
+    if (n.asal) await db.nota.update(n.asal, { lanjutan: undefined, sisaBarang: 'pulang' });
+    await hitungUlangToko(n.tokoId);
+  });
+}
+
+export interface InputTagih {
+  sisa: { produkId: number; sisa: number; rusak: number }[]; // dihitung di rak
+  bayar: number;
   metode: 'tunai' | 'transfer';
-  catatan?: string; // catatan pribadi, tidak ikut nota
-  catatanNota?: string;
-  jatuhTempo?: number; // bila kosong: jadwal kunjungan berikutnya
+  jatuhTempo?: number; // bila masih ada sisa piutang; kosong = jadwal kunjungan berikutnya
+  catatan?: string;
+  titipLagi: ItemNota[]; // barang yang ditinggal di toko untuk nota berikutnya (sisa + barang baru)
 }
 
-/** Menyimpan kunjungan + memperbarui stok titipan dan piutang toko dalam satu transaksi. */
-export async function simpanKunjungan(inp: InputSimpan): Promise<number> {
-  return db.transaction('rw', [db.toko, db.stok, db.kunjungan, db.catatan], async () => {
-    const toko = await db.toko.get(inp.tokoId);
-    if (!toko) throw new Error('Toko tidak ditemukan');
+/** Tagih nota: hitung yang laku, catat uang yang diterima, lalu titipkan lagi sisa/barang baru di nota baru. */
+export async function tagihNota(notaId: number, inp: InputTagih): Promise<{ lanjutan?: number }> {
+  return db.transaction('rw', [...tabelNota()], async () => {
+    const n = await db.nota.get(notaId);
+    if (!n) throw new Error('Nota tidak ditemukan');
+    if (n.status !== 'titip') throw new Error('Nota ini sudah ditagih');
+    const toko = await db.toko.get(n.tokoId);
+    const items = n.items.map((i) => {
+      const s = inp.sisa.find((x) => x.produkId === i.produkId);
+      return { ...i, sisa: s?.sisa ?? i.titip, rusak: s?.rusak ?? 0 };
+    });
+    const h = hitungTagih(items);
+    if (h.adaLebih) throw new Error('Ada sisa barang yang lebih banyak dari titipan. Cek ulang hitungannya.');
     const waktu = Date.now();
-    const h = hitungKunjungan(inp.items, inp.isiUlang);
-    const total = toko.piutang + h.tagihan;
-    const dibayar = inp.mode === 'lunas' ? total : inp.mode === 'belum' ? 0 : Math.max(0, Math.min(inp.sebagian, total));
-    const sisa = total - dibayar;
-    const mulai = new Date(waktu).setHours(0, 0, 0, 0);
-    const urut = (await db.kunjungan.where('waktu').aboveOrEqual(mulai).count()) + 1;
-
-    const items: ItemKunjungan[] = inp.items
-      .map((i) => {
-        const over = i.ditemukan > i.lalu;
-        const laku = over ? 0 : i.lalu - i.ditemukan;
-        const { titip: _t, ...rest } = i;
-        return { ...rest, laku, subtotal: laku * i.harga, titipBaru: titipBaru(i, inp.isiUlang) };
-      })
-      .filter((i) => i.lalu > 0 || i.titipBaru > 0); // produk baru yang tidak jadi dititip tidak dicatat
-
-    const kunj: Kunjungan = {
-      tokoId: inp.tokoId, waktu, nomor: nomorNota(waktu, urut), items,
-      tagihan: h.tagihan, piutangSebelum: toko.piutang, mode: inp.mode, metode: inp.metode,
-      dibayar, sisa, isiUlang: inp.isiUlang,
-      stokSesudahQty: h.stokSesudahQty, stokSesudahNilai: h.stokSesudahNilai,
-      jatuhTempo: sisa > 0 ? (inp.jatuhTempo ?? akhirHari(waktu + (toko.siklusHari ?? getSettings().siklus) * DAY)) : undefined,
-      catatanNota: inp.catatanNota?.trim() || undefined,
-    };
-    const id = await db.kunjungan.add(kunj);
-    if (inp.catatan?.trim()) await db.catatan.add({ tokoId: inp.tokoId, kunjunganId: id, waktu, teks: inp.catatan.trim() });
-
-    for (const it of items) {
-      await db.stok.put({ tokoId: inp.tokoId, produkId: it.produkId, qty: Math.max(0, it.ditemukan - it.rusak) + it.titipBaru });
+    const siklus = toko?.siklusHari ?? getSettings().siklus;
+    const tempo = inp.jatuhTempo ?? akhirHari(waktu + siklus * DAY);
+    const b = bayarNota({ status: 'ditagih', tagihan: h.tagihan, pembayaran: [], jatuhTempo: tempo }, inp.bayar, inp.metode, waktu);
+    const titipLagi = inp.titipLagi.filter((i) => i.titip > 0);
+    await db.nota.update(notaId, {
+      items, status: 'ditagih', ditagih: waktu, tagihan: h.tagihan, pembayaran: b.pembayaran,
+      jatuhTempo: b.jatuhTempo, tempoAwal: tempo, catatan: inp.catatan?.trim() || undefined,
+      sisaBarang: titipLagi.length ? 'titip' : 'pulang',
+    });
+    let lanjutan: number | undefined;
+    if (titipLagi.length) {
+      lanjutan = await db.nota.add({
+        tokoId: n.tokoId, nomor: await nomorBaru(waktu), dibuat: waktu, status: 'titip', tagihan: 0, pembayaran: [], asal: notaId,
+        items: titipLagi.map(({ produkId, nama, harga, titip }) => ({ produkId, nama, harga, titip })),
+      });
+      await db.nota.update(notaId, { lanjutan });
     }
-    await db.toko.update(inp.tokoId, {
-      piutang: sisa,
-      jatuhTempo: kunj.jatuhTempo,
-      kunjunganTerakhir: waktu,
-      lakuTerakhir: h.totalLalu ? h.totalLaku / h.totalLalu : 1,
-      returTerakhir: h.totalLalu ? h.totalRusak / h.totalLalu : 0,
-      stokQty: h.stokSesudahQty,
-      stokNilai: h.stokSesudahNilai,
+    await hitungUlangToko(n.tokoId);
+    return { lanjutan };
+  });
+}
+
+/** Batalkan penagihan yang salah (hanya bila titipan lanjutannya belum ditagih). */
+export async function batalTagih(notaId: number) {
+  await db.transaction('rw', [...tabelNota()], async () => {
+    const n = await db.nota.get(notaId);
+    if (!n || n.status !== 'ditagih' || n.saldoAwal) throw new Error('Nota ini tidak bisa dibatalkan penagihannya');
+    if (n.lanjutan) {
+      const l = await db.nota.get(n.lanjutan);
+      if (l && l.status !== 'titip') throw new Error('Titipan berikutnya sudah ditagih, penagihan ini tidak bisa dibatalkan');
+      if (l) await db.nota.delete(l.id!);
+    }
+    await db.nota.update(notaId, {
+      status: 'titip', ditagih: undefined, tagihan: 0, pembayaran: [], jatuhTempo: undefined, tempoAwal: undefined,
+      sisaBarang: undefined, lanjutan: undefined, items: n.items.map(({ produkId, nama, harga, titip }) => ({ produkId, nama, harga, titip })),
     });
-    return id;
+    await hitungUlangToko(n.tokoId);
   });
 }
 
-/** Kunjungan terakhir sebuah toko (pembawa saldo piutang saat ini). */
-export async function notaTerbaru(tokoId: number): Promise<Kunjungan | undefined> {
-  const semua = await db.kunjungan.where('tokoId').equals(tokoId).toArray();
-  return semua.sort((a, b) => b.waktu - a.waktu || (b.id ?? 0) - (a.id ?? 0))[0];
-}
-
-/** Catat pembayaran susulan pada nota terbaru. Mengembalikan jumlah yang benar-benar dicatat. */
-export async function catatBayar(kunjunganId: number, jumlah: number, metode: 'tunai' | 'transfer'): Promise<number> {
-  return db.transaction('rw', [db.toko, db.kunjungan, db.bayar], async () => {
-    const k = await db.kunjungan.get(kunjunganId);
-    if (!k) throw new Error('Nota tidak ditemukan');
-    const toko = await db.toko.get(k.tokoId);
-    if (!toko) throw new Error('Toko tidak ditemukan');
-    if ((await notaTerbaru(k.tokoId))?.id !== k.id) throw new Error('Pembayaran hanya bisa dicatat di nota terbaru toko ini');
-    const h = terapkanBayar(toko.piutang, toko.jatuhTempo, jumlah);
-    if (h.jumlah <= 0) throw new Error('Tidak ada sisa piutang');
-    await db.bayar.add({ tokoId: k.tokoId, kunjunganId, waktu: Date.now(), jumlah: h.jumlah, metode });
-    await db.toko.update(k.tokoId, { piutang: h.piutang, jatuhTempo: h.jatuhTempo });
-    return h.jumlah;
+/** Catat cicilan/pelunasan di nota yang sudah ditagih. */
+export async function catatBayarNota(notaId: number, jumlah: number, metode: 'tunai' | 'transfer'): Promise<number> {
+  return db.transaction('rw', [...tabelNota()], async () => {
+    const n = await db.nota.get(notaId);
+    if (!n || n.status !== 'ditagih') throw new Error('Nota belum ditagih');
+    const b = bayarNota(n, jumlah, metode);
+    if (b.bayar <= 0) throw new Error('Nota ini sudah lunas');
+    await db.nota.update(notaId, { pembayaran: b.pembayaran, jatuhTempo: b.jatuhTempo });
+    await hitungUlangToko(n.tokoId);
+    return b.bayar;
   });
 }
 
-/** Batalkan pembayaran susulan yang salah catat; piutang dan jatuh tempo dikembalikan. */
-export async function batalBayar(bayarId: number): Promise<void> {
-  await db.transaction('rw', [db.toko, db.kunjungan, db.bayar], async () => {
-    const b = await db.bayar.get(bayarId);
-    if (!b) return;
-    const k = await db.kunjungan.get(b.kunjunganId);
-    const toko = await db.toko.get(b.tokoId);
-    if (!k || !toko) return;
-    if ((await notaTerbaru(b.tokoId))?.id !== k.id) throw new Error('Sudah ada kunjungan baru; pembayaran ini tidak bisa dibatalkan lagi');
-    const toko2 = { piutang: toko.piutang + b.jumlah, jatuhTempo: toko.jatuhTempo ?? k.jatuhTempo ?? akhirHari(Date.now()) };
-    await db.bayar.delete(bayarId);
-    await db.toko.update(b.tokoId, toko2);
+/** Batalkan satu pembayaran yang salah catat; jatuh tempo dikembalikan. */
+export async function batalBayarNota(notaId: number, index: number) {
+  await db.transaction('rw', [...tabelNota()], async () => {
+    const n = await db.nota.get(notaId);
+    if (!n) return;
+    const pembayaran = n.pembayaran.filter((_, i) => i !== index);
+    await db.nota.update(notaId, { pembayaran, jatuhTempo: n.jatuhTempo ?? n.tempoAwal ?? akhirHari(Date.now()) });
+    await hitungUlangToko(n.tokoId);
   });
 }
 
-/** Ubah jatuh tempo nota terbaru (ikut menentukan penilaian telat toko). */
-export async function ubahJatuhTempo(kunjunganId: number, jatuhTempo: number): Promise<void> {
-  await db.transaction('rw', [db.toko, db.kunjungan], async () => {
-    const k = await db.kunjungan.get(kunjunganId);
-    if (!k) return;
-    if ((await notaTerbaru(k.tokoId))?.id !== k.id) throw new Error('Jatuh tempo hanya bisa diubah di nota terbaru');
-    const tempo = akhirHari(jatuhTempo);
-    await db.kunjungan.update(kunjunganId, { jatuhTempo: tempo });
-    const toko = await db.toko.get(k.tokoId);
-    if (toko && toko.piutang > 0) await db.toko.update(k.tokoId, { jatuhTempo: tempo });
+export async function ubahTempoNota(notaId: number, tempo: number) {
+  await db.transaction('rw', [...tabelNota()], async () => {
+    const n = await db.nota.get(notaId);
+    if (!n) return;
+    await db.nota.update(notaId, { jatuhTempo: akhirHari(tempo), tempoAwal: akhirHari(tempo) });
+    await hitungUlangToko(n.tokoId);
   });
 }
 
-export async function ubahCatatanNota(kunjunganId: number, teks: string): Promise<void> {
-  await db.kunjungan.update(kunjunganId, { catatanNota: teks.trim() || undefined });
-}
-
-/** Titipan pertama ke toko (tanpa tagihan). */
-export async function simpanTitipanAwal(tokoId: number, isi: { produkId: number; nama: string; harga: number; qty: number }[], catatan?: string): Promise<number> {
-  return db.transaction('rw', [db.toko, db.stok, db.kunjungan, db.catatan], async () => {
-    const waktu = Date.now();
-    const mulai = new Date(waktu).setHours(0, 0, 0, 0);
-    const urut = (await db.kunjungan.where('waktu').aboveOrEqual(mulai).count()) + 1;
-    const pakai = isi.filter((i) => i.qty > 0);
-    const qty = pakai.reduce((a, i) => a + i.qty, 0);
-    const nilai = pakai.reduce((a, i) => a + i.qty * i.harga, 0);
-    const items: ItemKunjungan[] = pakai.map((i) => ({
-      produkId: i.produkId, nama: i.nama, harga: i.harga, lalu: 0, ditemukan: 0, rusak: 0, laku: 0, subtotal: 0, titipBaru: i.qty,
-    }));
-    const id = await db.kunjungan.add({
-      tokoId, waktu, nomor: nomorNota(waktu, urut), items, tagihan: 0, piutangSebelum: 0, mode: 'lunas', metode: 'tunai',
-      dibayar: 0, sisa: 0, isiUlang: true, stokSesudahQty: qty, stokSesudahNilai: nilai, titipanAwal: true,
-    });
-    if (catatan?.trim()) await db.catatan.add({ tokoId, kunjunganId: id, waktu, teks: catatan.trim() });
-    for (const i of pakai) await db.stok.put({ tokoId, produkId: i.produkId, qty: i.qty });
-    await db.toko.update(tokoId, { kunjunganTerakhir: waktu, lakuTerakhir: 1, returTerakhir: 0, stokQty: qty, stokNilai: nilai, piutang: 0, jatuhTempo: undefined });
-    return id;
-  });
+export async function ubahCatatanNotaTitip(notaId: number, teks: string) {
+  await db.nota.update(notaId, { catatan: teks.trim() || undefined });
 }
 
 /** Data contoh untuk mencoba aplikasi. Semua toko di sekitar titik pusat. */
@@ -309,28 +364,35 @@ export async function isiDataContoh(pusat: { lat: number; lng: number }) {
   const pid: number[] = [];
   for (const p of produk) pid.push(await db.produk.add({ ...p, aktif: true }));
   const contoh = [
-    { nama: 'Toko Berkah Jaya', pemilik: 'Bu Siti', hari: 14, telat: 0, piutang: 185000, dx: 0.004, dy: 0.002, laku: 0.7 },
-    { nama: 'Warung Bu Darmi', pemilik: 'Bu Darmi', hari: 20, telat: 9, piutang: 420000, dx: -0.008, dy: 0.006, laku: 0.6 },
-    { nama: 'Toko Sumber Rejeki', pemilik: 'Pak Hadi', hari: 15, telat: 0, piutang: 95000, dx: 0.011, dy: -0.004, laku: 0.2 },
-    { nama: 'Toko Makmur', pemilik: 'Pak Joko', hari: 6, telat: 0, piutang: 0, dx: -0.013, dy: -0.002, laku: 0.8 },
-    { nama: 'Toko Lestari', pemilik: 'Bu Ani', hari: 3, telat: 0, piutang: 0, dx: -0.002, dy: -0.009, laku: 0.9 },
-    { nama: 'Warung Pak Kasno', pemilik: 'Pak Kasno', hari: 40, telat: 20, piutang: 310000, dx: 0.015, dy: 0.009, laku: 0.5 },
+    { nama: 'Toko Berkah Jaya', pemilik: 'Bu Siti', hari: 14, telat: 0, utang: 0.4, dx: 0.004, dy: 0.002, laku: 0.7 },
+    { nama: 'Warung Bu Darmi', pemilik: 'Bu Darmi', hari: 20, telat: 9, utang: 1, dx: -0.008, dy: 0.006, laku: 0.6 },
+    { nama: 'Toko Sumber Rejeki', pemilik: 'Pak Hadi', hari: 15, telat: 0, utang: 0.5, dx: 0.011, dy: -0.004, laku: 0.2 },
+    { nama: 'Toko Makmur', pemilik: 'Pak Joko', hari: 6, telat: 0, utang: 0, dx: -0.013, dy: -0.002, laku: 0.8 },
+    { nama: 'Toko Lestari', pemilik: 'Bu Ani', hari: 3, telat: 0, utang: 0, dx: -0.002, dy: -0.009, laku: 0.9 },
+    { nama: 'Warung Pak Kasno', pemilik: 'Pak Kasno', hari: 40, telat: 20, utang: 1, dx: 0.015, dy: 0.009, laku: 0.5 },
   ];
+  let urut = 0;
   for (const c of contoh) {
     const id = await db.toko.add({
       nama: c.nama, pemilik: c.pemilik, hp: '081234567890', alamat: '', lat: pusat.lat + c.dy, lng: pusat.lng + c.dx,
-      aktif: true, dibuat: now - 60 * DAY, piutang: c.piutang,
-      kunjunganTerakhir: now - c.hari * DAY,
-      jatuhTempo: c.piutang > 0 ? (c.telat > 0 ? now - c.telat * DAY : now + 5 * DAY) : undefined,
-      lakuTerakhir: c.laku, returTerakhir: 0, stokQty: 0, stokNilai: 0,
+      aktif: true, dibuat: now - 60 * DAY, piutang: 0, stokQty: 0, stokNilai: 0,
     });
-    let qty = 0, nilai = 0;
-    for (let k = 0; k < pid.length; k++) {
-      const q = 6 + ((id + k) % 4) * 4;
-      qty += q; nilai += q * produk[k].harga;
-      await db.stok.put({ tokoId: id, produkId: pid[k], qty: q });
-    }
-    await db.toko.update(id, { stokQty: qty, stokNilai: nilai });
+    const waktu = now - c.hari * DAY;
+    const isi = (k: number) => 6 + ((id + k) % 4) * 4;
+    // nota lalu: sudah ditagih, sebagian belum dibayar
+    const items = pid.map((p, k) => ({ produkId: p, nama: produk[k].nama, harga: produk[k].harga, titip: isi(k) + 4, sisa: Math.round((isi(k) + 4) * (1 - c.laku)), rusak: 0 }));
+    const tagihan = hitungTagih(items).tagihan;
+    const belum = Math.round((tagihan * c.utang) / 500) * 500;
+    const lalu = await db.nota.add({
+      tokoId: id, nomor: nomorNota(waktu - 14 * DAY, ++urut), dibuat: waktu - 14 * DAY, items, status: 'ditagih', ditagih: waktu, tagihan,
+      pembayaran: tagihan - belum > 0 ? [{ waktu, jumlah: tagihan - belum, metode: 'tunai' }] : [],
+      jatuhTempo: belum > 0 ? (c.telat > 0 ? akhirHari(now - c.telat * DAY) : akhirHari(now + 5 * DAY)) : undefined, sisaBarang: 'titip',
+    });
+    // nota sekarang: barang yang masih dititip
+    const kini = await db.nota.add({ tokoId: id, nomor: nomorNota(waktu, ++urut), dibuat: waktu, status: 'titip', tagihan: 0, pembayaran: [], asal: lalu,
+      items: pid.map((p, k) => ({ produkId: p, nama: produk[k].nama, harga: produk[k].harga, titip: isi(k) })) });
+    await db.nota.update(lalu, { lanjutan: kini });
+    await hitungUlangToko(id);
   }
   await db.toko.add({
     nama: 'Toko Barokah', pemilik: '', hp: '', alamat: '', lat: pusat.lat + 0.006, lng: pusat.lng + 0.012,
@@ -351,8 +413,8 @@ const dataUrlKeBlob = async (u: string) => (await fetch(u)).blob();
 
 /** Kosongkan semua tabel (toko, produk, stok, kunjungan, rekaman). Pengaturan di Akun tidak ikut terhapus. */
 export async function hapusSemua() {
-  await db.transaction('rw', [db.toko, db.produk, db.stok, db.kunjungan, db.rekaman, db.catatan, db.bayar], async () => {
-    await Promise.all([db.toko.clear(), db.produk.clear(), db.stok.clear(), db.kunjungan.clear(), db.rekaman.clear(), db.catatan.clear(), db.bayar.clear()]);
+  await db.transaction('rw', [db.toko, db.produk, db.stok, db.kunjungan, db.rekaman, db.catatan, db.bayar, db.nota], async () => {
+    await Promise.all([db.toko.clear(), db.produk.clear(), db.stok.clear(), db.kunjungan.clear(), db.rekaman.clear(), db.catatan.clear(), db.bayar.clear(), db.nota.clear()]);
   });
   tandaiBerubah();
 }
@@ -378,6 +440,7 @@ export async function ekspor(lampiranDrive?: Record<string, string>): Promise<st
     toko, rekaman, produk: await db.produk.toArray(), stok: await db.stok.toArray(), kunjungan: await db.kunjungan.toArray(),
     catatan: await db.catatan.toArray(),
     bayar: await db.bayar.toArray(),
+    nota: await db.nota.toArray(),
   });
 }
 
@@ -399,8 +462,12 @@ export async function impor(json: string, ambil?: (idBerkas: string) => Promise<
   )).filter((r): r is Rekaman => !!r);
   sedangImpor = true;
   try {
-    await db.transaction('rw', [db.toko, db.produk, db.stok, db.kunjungan, db.rekaman, db.catatan, db.bayar], async () => {
-      await Promise.all([db.toko.clear(), db.produk.clear(), db.stok.clear(), db.kunjungan.clear(), db.rekaman.clear(), db.catatan.clear(), db.bayar.clear()]);
+    // Cadangan dari sebelum versi nota: stok dan piutang dipindah menjadi nota.
+    let urut = 900;
+    const nota: Nota[] = d.nota ?? notaDariDataLama(toko, d.stok ?? [], d.produk ?? [], (w) => nomorNota(w, ++urut));
+    if (!d.nota) for (const t of toko) t.lama = { kunjunganTerakhir: t.kunjunganTerakhir, lakuTerakhir: t.lakuTerakhir, returTerakhir: t.returTerakhir };
+    await db.transaction('rw', [db.toko, db.produk, db.stok, db.kunjungan, db.rekaman, db.catatan, db.bayar, db.nota], async () => {
+      await Promise.all([db.toko.clear(), db.produk.clear(), db.stok.clear(), db.kunjungan.clear(), db.rekaman.clear(), db.catatan.clear(), db.bayar.clear(), db.nota.clear()]);
       await db.toko.bulkAdd(toko);
       await db.produk.bulkAdd(d.produk);
       await db.stok.bulkAdd(d.stok);
@@ -408,6 +475,7 @@ export async function impor(json: string, ambil?: (idBerkas: string) => Promise<
       await db.rekaman.bulkAdd(rekaman);
       await db.catatan.bulkAdd(d.catatan ?? []); // cadangan versi 1 belum punya catatan
       await db.bayar.bulkAdd(d.bayar ?? []); // cadangan lama belum punya pembayaran susulan
+      await db.nota.bulkAdd(nota);
     });
   } finally {
     setTimeout(() => { sedangImpor = false; }, 50);

@@ -8,8 +8,9 @@ import { useSettings } from '../lib/settings';
 import { tileAktif } from '../lib/peta';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
-import { Icon, Pill, TombolUtama, useBlobUrl } from '../components/ui';
+import { Icon, Pill, useBlobUrl } from '../components/ui';
 import { tokoJadwalHariIni } from './Home';
+import { tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
 import { CatatanTerakhir } from '../components/Catatan';
 import { setSembunyiTambah } from '../components/Rekaman';
 
@@ -137,12 +138,9 @@ export default function Peta({ pilih }: { pilih?: number }) {
 function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutup: () => void }) {
   const nav = useNav();
   const foto = useBlobUrl(t.foto);
-  const riwayat = useLiveQuery(() => db.kunjungan.where('tokoId').equals(t.id!).reverse().sortBy('waktu'), [t.id]);
-  const bulan = new Date(); bulan.setDate(1); bulan.setHours(0, 0, 0, 0);
-  const bulanIni = (riwayat ?? []).filter((k) => k.waktu >= bulan.getTime()).reduce((a, k) => a + k.tagihan, 0);
-  const terakhir = riwayat?.[0];
+  const notas = useNotaToko(t.id);
+  const bulanIni = tagihanBulanIni(notas ?? []);
   const st = labelStatus(t);
-  const punyaStok = t.stokQty > 0 || (riwayat?.length ?? 0) > 0;
   const lk = 'flex h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-card text-[13.5px] font-bold text-ink no-underline';
   return (
     <section aria-label="Info toko terpilih" className="absolute inset-x-0 bottom-0 z-[600] flex max-h-[85%] flex-col *:shrink-0 gap-3.5 overflow-y-auto rounded-t-3xl bg-card px-4 pb-4 pt-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)]">
@@ -163,8 +161,8 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
         ))}
       </div>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[12.5px] text-sub">{terakhir ? `Terakhir ${hariPendek(terakhir.waktu)} · dibayar ${rp(terakhir.dibayar)}` : 'Belum ada kunjungan'}</p>
-        <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className="h-8 border-0 bg-transparent p-0 text-[13px] font-bold text-accent">Riwayat</button>
+        <p className="text-[12.5px] text-sub">{t.kunjunganTerakhir ? `Kunjungan terakhir ${hariPendek(t.kunjunganTerakhir)}` : 'Belum ada kunjungan'}</p>
+        <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className="h-8 border-0 bg-transparent p-0 text-[13px] font-bold text-accent">Semua nota</button>
       </div>
       <CatatanTerakhir tokoId={t.id!} />
       <div className="grid grid-cols-3 gap-2">
@@ -172,7 +170,7 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
         <a href={t.hp ? `https://wa.me/${nomorWa(t.hp)}` : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!t.hp} className={`${lk} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="chat" /> WhatsApp</a>
         <a href={`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}&travelmode=driving`} target="_blank" rel="noopener noreferrer" className={lk}><Icon n="route" /> Rute</a>
       </div>
-      <TombolUtama tinggi={50} onClick={() => nav.buka({ n: 'kunjungan', tokoId: t.id! })}><span>{punyaStok ? 'Mulai kunjungan' : 'Titip barang pertama'}</span><Icon n="next" w={2.2} /></TombolUtama>
+      <TombolAksiToko tokoId={t.id!} />
     </section>
   );
 }

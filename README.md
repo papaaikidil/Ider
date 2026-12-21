@@ -1,6 +1,6 @@
 # Ider
 
-Aplikasi sales lapangan untuk sistem titip di toko: peta toko berwarna, hitung barang sisa, tagihan otomatis, nota ke WhatsApp, foto toko dengan lokasi otomatis, catatan kunjungan, rekaman suara yang bisa ditranskrip lewat Gemini, dan cadangan otomatis ke Google Drive.
+Aplikasi sales lapangan untuk sistem titip di toko: peta toko berwarna, nota titip yang ditagih di nota yang sama, tagihan otomatis dari sisa barang, nota bergambar ke WhatsApp, foto toko dengan lokasi otomatis, catatan kunjungan, rekaman suara yang bisa ditranskrip lewat Gemini, dan cadangan otomatis ke Google Drive.
 
 Spesifikasi lengkap ada di Project "app sales lapangan" (`spesifikasi-aplikasi-sales-titip`). Desain layar ada di canvas "Desain UI Ider".
 
@@ -8,7 +8,8 @@ Spesifikasi lengkap ada di Project "app sales lapangan" (`spesifikasi-aplikasi-s
 
 - React 19 + TypeScript + Vite + Tailwind 4, dibungkus Capacitor 8 jadi APK Android
 - Data lokal di HP (Dexie / IndexedDB), jalan tanpa sinyal
-- `src/lib/hitung.ts` dan `src/lib/status.ts`: rumus titip, tagihan, status warna toko (ada tes: `npm test`)
+- `src/lib/nota.ts` dan `src/lib/status.ts`: rumus nota (titip, tagih, bayar), angka toko, status warna toko (ada tes: `npm test`)
+- `src/lib/hitung.ts`: rumus versi lama, hanya untuk membaca riwayat sebelum v0.4
 - `src/index.css`: token desain (warna, huruf, mode terang/gelap). Ubah di sini, jangan di komponen
 - `src/lib/perekam.ts`, `android/app/src/main/java/id/ider/app/RekamService.java`: perekam suara (APK tetap merekam saat layar mati)
 - `src/lib/gemini.ts`: kirim rekaman ke aplikasi Gemini
@@ -45,7 +46,7 @@ Server tile resmi OpenStreetMap (`tile.openstreetmap.org`) tidak boleh dipakai u
 
 ## Catatan kunjungan
 
-Catatan bisa ditulis dari tombol **+ → Tulis catatan** (lalu pilih tokonya, atau Nanti saja), dari halaman toko (**Tulis catatan**), dan di layar Bayar / Titipan pertama. Untuk bicara, pakai ikon mikrofon di keyboard HP. Catatan tidak ikut ke nota.
+Catatan bisa ditulis dari tombol **+ → Tulis catatan** (lalu pilih tokonya, atau Nanti saja), dan dari halaman toko (**Tulis catatan**). Untuk bicara, pakai ikon mikrofon di keyboard HP. Catatan tidak ikut ke nota.
 
 Di halaman toko, bagian **Catatan & rekaman** menampilkan semua catatan dan rekaman toko itu, terbaru di atas, masing-masing dengan hari, tanggal, dan jam. Ketuk satu untuk membukanya (salin, pindah toko, hapus; rekaman bisa diputar dan dikirim ke Gemini). Catatan terbaru juga tampil di kartu toko pada peta. Catatan dan rekaman yang belum dimasukkan ke toko muncul di Beranda.
 
@@ -88,11 +89,23 @@ Atur sekali (sekitar 10 menit, bisa dari HP tapi lebih nyaman di komputer):
 
 Client ID bukan rahasia, aman disimpan di repo.
 
-## Nota, pembayaran, dan jatuh tempo
+## Alur nota: titip → tagih → bayar
 
-- Di layar Bayar: **Lunas / Dicicil / Belum dibayar**, metode tunai atau transfer, **jatuh tempo** sisa piutang (bawaan: jadwal kunjungan berikutnya; bisa 1 minggu, 1 bulan, atau tanggal bebas), **catatan di nota** (tercetak, dibaca pemilik toko), dan catatan pribadi (tidak tercetak).
-- Nota menampilkan label status, pembayaran saat kunjungan, setiap **cicilan susulan**, sisa piutang, jatuh tempo, dan catatan.
-- Setelah nota dibuat masih bisa: **Catat pembayaran** (sebagian atau lunasi), ubah **jatuh tempo**, ubah **catatan**, dan **batalkan** pembayaran yang salah catat. Pembayaran dan jatuh tempo hanya bisa diubah di nota terbaru toko, karena sisa nota lama sudah dibawa ke nota berikutnya.
+Semua urusan barang dan uang ada di **nota**. Satu nota = satu titipan dan penagihannya.
+
+1. **Titip barang** (halaman toko, atau tombol utama bila toko belum punya titipan): isi jumlah barang yang ditinggal. Nota dibuat dengan label **Belum ditagih**. Belum ada tagihan. Selama belum ditagih, isi titipan masih bisa diubah atau notanya dihapus.
+2. **Tagih nota** (kunjungan berikutnya): tombol utama toko berbunyi *Tagih nota IDR-…*, atau buka nota itu lalu ketuk *Tagih nota ini*. Di layar yang sama:
+   - **Hitung sisa barang di rak** (termasuk yang rusak). Laku = dititip − sisa. Tagihan = laku × harga saat dititip. Yang rusak/kedaluwarsa ditarik dan tidak ditagih.
+   - **Terima uang**: Lunas, Dicicil, atau Belum dibayar; tunai/transfer; jatuh tempo sisa (bawaan: jadwal kunjungan berikutnya).
+   - **Barang yang ditinggal di toko**: bawaan = sisa yang masih bagus. Bisa dibawa pulang sebagian/semua, ditambah barang baru, atau ditambah produk lain. Bila ada yang ditinggal, otomatis jadi **nota titip baru** (tertaut ke nota ini).
+   - **Catatan di nota** (tercetak).
+3. **Pembayaran berikutnya**: buka nota yang sama → *Catat pembayaran* (sebagian atau lunasi). Jatuh tempo, catatan, dan pembatalan pembayaran juga di nota itu. *Batalkan penagihan* mengembalikan nota ke Belum ditagih bila salah hitung.
+
+Nota dikirim sebagai **gambar** (Kirim gambar nota / Simpan gambar). Isinya: bagian Titipan, bagian Penagihan (titip/sisa/laku/jumlah, barang rusak), pembayaran, sisa, jatuh tempo, dan barang yang dititip lagi.
+
+Label nota (`statusNota` di `src/lib/nota.ts`): Belum ditagih, Lunas, Dicicil, Belum dibayar, Tidak ada yang laku. Nomor nota tidak pernah dipakai ulang, juga setelah nota dihapus.
+
+**Data versi lama** (sebelum v0.4) dipindah otomatis saat aplikasi dibuka: barang di toko jadi satu nota *Belum ditagih*, piutang jadi satu nota *Piutang dari catatan sebelumnya* (jatuh tempo ikut). Kunjungan lama tetap bisa dibaca di halaman toko → *Riwayat versi lama*.
 
 ## Penilaian toko (wajib dijaga setiap pembaruan)
 
@@ -104,20 +117,21 @@ Status toko (warna penanda dan label) dihitung di `src/lib/status.ts`:
 - **Perhatian** (kuning): telat ≥ 1 hari, atau laku < 30% pada kunjungan terakhir.
 - **Lancar** (hijau): selain itu.
 
-Status nota (`statusNota` di `src/lib/hitung.ts`): Lunas, Dicicil, Belum dibayar, Sisa dibawa (nota lama yang sisanya sudah masuk nota berikutnya), atau Tidak ada tagihan. Cicilan mengurangi piutang toko; lunas menghapus jatuh tempo (toko tidak lagi dinilai telat); membatalkan pembayaran mengembalikan piutang dan jatuh tempo.
+Angka toko dihitung ulang dari semua notanya (`ringkasToko` di `src/lib/nota.ts`, dipanggil `hitungUlangToko` di `src/lib/db.ts`):
 
-Setiap fitur baru yang menyentuh kunjungan, stok, piutang, pembayaran, atau jatuh tempo wajib:
+- **Piutang** = jumlah sisa semua nota yang sudah ditagih.
+- **Jatuh tempo** = yang paling awal di antara nota yang masih bersisa. Lunas satu nota → jatuh tempo pindah ke nota berikutnya yang bersisa; semua lunas → tidak ada jatuh tempo.
+- **Barang di toko** = isi semua nota *Belum ditagih*.
+- **Kunjungan terakhir** = waktu titip atau tagih terbaru.
+- **Laku / retur terakhir** = dari penagihan terbaru (laku ÷ dititip, rusak ÷ dititip).
 
-1. memperbarui `piutang`, `jatuhTempo`, `kunjunganTerakhir`, `lakuTerakhir`, `returTerakhir` toko di **satu transaksi** database;
-2. menambah kasus uji di `src/lib/logic.test.ts` untuk perilaku barunya;
+Setiap fitur baru yang menyentuh titipan, penagihan, piutang, pembayaran, atau jatuh tempo wajib:
+
+1. mengubah nota lalu memanggil `hitungUlangToko` di **satu transaksi** database (jangan menulis angka toko langsung);
+2. menambah kasus uji di `src/lib/nota.test.ts` untuk perilaku barunya;
 3. lolos `npm test`. GitHub Actions menjalankan tes sebelum membangun web dan APK, jadi build gagal bila penilaian rusak.
-
-## Titip ulang
-
-Di layar Bayar ada dua pilihan: **Sesuai yang laku** (isi lagi sebanyak yang terjual) atau **Atur sendiri** (jumlah per produk bebas, termasuk mulai menitip produk yang belum ada di toko itu, atau tidak mengisi lagi produk yang mau diganti). Barang bagus yang tersisa tetap di toko sampai laku; barang rusak atau kedaluwarsa dicatat di langkah Hitung barang.
 
 ## Belum ada
 
 - Cadangan otomatis Drive di APK (di APK: cadangan manual lewat layar berbagi)
-- Menarik barang bagus yang belum laku dari toko (selain rusak/kedaluwarsa)
 - APK rilis bertanda tangan untuk Play Store (sekarang APK debug)
