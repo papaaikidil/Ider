@@ -6,5 +6,5 @@
  * JANGAN menaruh rahasia di sini (kunci berbayar, kata sandi server): file ini ikut ke situs publik.
  * Mengganti kunci: ubah di sini lalu push; GitHub membangun ulang web dan APK.
  */
-export const KUNCI_MAPTILER = '';
+export const KUNCI_MAPTILER = 'lYp6LPPOH5j1nls88Cbs';
 export const GOOGLE_CLIENT_ID = '';
