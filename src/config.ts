@@ -7,4 +7,4 @@
  * Mengganti kunci: ubah di sini lalu push; GitHub membangun ulang web dan APK.
  */
 export const KUNCI_MAPTILER = 'lYp6LPPOH5j1nls88Cbs';
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '1075089779770-mvis5m6bnhs2ntnc8gqeipu6mocs667k.apps.googleusercontent.com';
