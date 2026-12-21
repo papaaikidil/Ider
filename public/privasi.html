@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kebijakan privasi · Ider</title><link rel="icon" href="./icon.svg"><style>
+:root{color-scheme:light dark;--ink:#0F172A;--sub:#475569;--line:#E2E8F0;--bg:#F4F6F8;--card:#fff;--acc:#1D4ED8}
+@media (prefers-color-scheme:dark){:root{--ink:#F1F5F9;--sub:#CBD5E1;--line:#263248;--bg:#0B1220;--card:#172033;--acc:#7DA2F5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 20px 56px}
+.kop{display:flex;align-items:center;gap:14px;margin-bottom:8px}.kop img{width:52px;height:52px;border-radius:14px}
+h1{font-size:28px;line-height:1.2;margin:8px 0 4px;letter-spacing:-.01em}h2{font-size:19px;margin:28px 0 6px}
+p,li{color:var(--sub)}strong{color:var(--ink)}a{color:var(--acc)}
+.kartu{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:18px 0}
+.tombol{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px}
+nav{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.kecil{font-size:13px}
+</style></head>
+<body><main>
+<div class="kop"><img src="./icon-192.png" alt=""><strong style="font-size:20px">Ider</strong></div>
+
+<h1>Kebijakan privasi</h1>
+<p class="kecil">Berlaku sejak 21 Desember 2026</p>
+<p>Kebijakan ini menjelaskan data apa yang dipakai aplikasi Ider (<a href="https://papaaikidil.github.io/Ider/">papaaikidil.github.io/Ider</a>) dan ke mana data itu pergi.</p>
+
+<h2>1. Data disimpan di HP pengguna</h2>
+<p>Data toko (nama, pemilik, nomor HP, alamat, titik lokasi, foto depan), produk dan harga, kunjungan, pembayaran, catatan, dan rekaman disimpan di penyimpanan browser atau aplikasi di HP pengguna. Pengembang Ider tidak menjalankan server yang menerima atau menyimpan data ini, dan tidak bisa melihatnya.</p>
+
+<h2>2. Google Drive</h2>
+<p>Bila pengguna menekan <strong>Hubungkan Google Drive</strong>, Ider meminta izin <code>drive.file</code>. Dengan izin ini Ider hanya bisa membuat, membaca, mengubah, dan menghapus berkas yang dibuat oleh Ider sendiri, yaitu folder <strong>Ider cadangan</strong> dan berkas cadangan di dalamnya. Ider tidak bisa melihat berkas lain di Drive pengguna. Ider juga membaca alamat email akun Google yang dipakai, hanya untuk ditampilkan di menu Akun.</p>
+<p>Data dari Google tidak dikirim ke pihak lain, tidak dijual, tidak dipakai untuk iklan, dan tidak dipakai untuk melatih model AI. Data itu hanya dipakai untuk mencadangkan dan memulihkan data Ider milik pengguna. Hubungan ke Drive bisa diputus kapan saja di menu Akun atau di <a href="https://myaccount.google.com/permissions">pengaturan akun Google</a>.</p>
+<p>Penggunaan dan pemindahan informasi yang diterima Ider dari Google API mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, termasuk ketentuan Limited Use.</p>
+
+<h2>3. Layanan pihak ketiga</h2>
+<ul>
+<li><strong>Peta (MapTiler).</strong> Saat peta ditampilkan, HP meminta gambar peta dari MapTiler untuk area yang sedang dilihat. Data toko tidak ikut dikirim.</li>
+<li><strong>Dikte suara.</strong> Saat tombol Dikte dipakai, suara diolah oleh layanan pengenal suara bawaan browser atau HP (umumnya milik Google). Ider hanya menerima teks hasilnya.</li>
+<li><strong>WhatsApp.</strong> Nota dibagikan lewat menu berbagi HP; pengguna sendiri yang memilih penerimanya.</li>
+<li><strong>Google Maps.</strong> Tombol Rute membuka Google Maps dengan titik tujuan toko.</li>
+</ul>
+
+<h2>4. Lokasi, kamera, dan mikrofon</h2>
+<p>Lokasi dipakai untuk mencatat titik toko dan menampilkan posisi di peta. Kamera dipakai untuk memotret toko. Mikrofon dipakai untuk dikte dan rekaman. Semua hasilnya disimpan di HP. Rekaman percakapan hanya bisa dimulai setelah pengguna menyatakan pemilik toko sudah diberi tahu dan setuju.</p>
+
+<h2>5. Menghapus data</h2>
+<p>Semua data di HP bisa dihapus lewat Akun → Hapus semua data, atau dengan menghapus data situs/aplikasi. Cadangan di Drive bisa dihapus dengan menghapus folder <strong>Ider cadangan</strong>.</p>
+
+<h2>6. Perubahan dan kontak</h2>
+<p>Kebijakan ini bisa diperbarui; tanggal berlaku di atas akan ikut berubah. Pertanyaan tentang privasi bisa disampaikan lewat <a href="https://github.com/papaaikidil/Ider/issues">halaman Ider di GitHub</a>.</p>
+
+<nav><a href="./">Buka Ider</a><a href="./tentang.html">Tentang</a><a href="./privasi.html">Kebijakan privasi</a><a href="./ketentuan.html">Ketentuan layanan</a></nav>
+</main></body></html>
