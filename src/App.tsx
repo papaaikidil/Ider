@@ -8,7 +8,8 @@ import { useSettings } from './lib/settings';
 import Sambutan from './screens/Sambutan';
 import { mulaiDrive } from './lib/drive';
 import { BottomNav } from './components/ui';
-import { PitaRekam } from './components/Rekaman';
+import { GalatRekam, PilihTokoRekaman, PitaRekam, TombolTambah } from './components/Rekaman';
+import { pulihkanStatusRekam } from './lib/rekamStatus';
 import Home from './screens/Home';
 import Peta from './screens/Peta';
 import DaftarToko from './screens/DaftarToko';
@@ -48,7 +49,7 @@ export default function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', gelap ? '#0B1220' : '#F4F6F8');
   }, [s.accent, gelap]);
 
-  useEffect(() => { mulaiDrive(); }, []);
+  useEffect(() => { mulaiDrive(); void pulihkanStatusRekam(); }, []);
 
   const kembali = useCallback(() => {
     setTumpuk((t) => {
@@ -100,10 +101,15 @@ export default function App() {
   return (
     <PosisiProvider>
       <NavCtx.Provider value={nav}>
-        <div className="mx-auto flex h-dvh max-w-[480px] flex-col overflow-hidden bg-surface text-ink">
-          <PitaRekam bukaToko={(id) => nav.buka({ n: 'detailToko', tokoId: id })} />
-          <main className={`min-h-0 flex-1 ${scroll ? 'overflow-y-auto' : 'overflow-hidden'}`}>{isi}</main>
+        <div className="relative mx-auto flex h-dvh max-w-[480px] flex-col overflow-hidden bg-surface text-ink">
+          <PitaRekam />
+          <div className="relative min-h-0 flex-1">
+            <main className={`h-full ${scroll ? 'overflow-y-auto' : 'overflow-hidden'}`}>{isi}</main>
+            {isTab(layar) && layar.n !== 'akun' && <TombolTambah />}
+          </div>
           {isTab(layar) && <BottomNav />}
+          <PilihTokoRekaman />
+          <GalatRekam />
         </div>
       </NavCtx.Provider>
     </PosisiProvider>

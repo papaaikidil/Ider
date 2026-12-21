@@ -1,6 +1,6 @@
 # Ider
 
-Aplikasi sales lapangan untuk sistem titip di toko: peta toko berwarna, hitung barang sisa, tagihan otomatis, nota ke WhatsApp, foto toko dengan lokasi otomatis, catatan kunjungan dengan dikte suara, dan cadangan otomatis ke Google Drive.
+Aplikasi sales lapangan untuk sistem titip di toko: peta toko berwarna, hitung barang sisa, tagihan otomatis, nota ke WhatsApp, foto toko dengan lokasi otomatis, catatan kunjungan, rekaman suara yang bisa ditranskrip lewat Gemini, dan cadangan otomatis ke Google Drive.
 
 Spesifikasi lengkap ada di Project "app sales lapangan" (`spesifikasi-aplikasi-sales-titip`). Desain layar ada di canvas "Desain UI Ider".
 
@@ -10,7 +10,8 @@ Spesifikasi lengkap ada di Project "app sales lapangan" (`spesifikasi-aplikasi-s
 - Data lokal di HP (Dexie / IndexedDB), jalan tanpa sinyal
 - `src/lib/hitung.ts` dan `src/lib/status.ts`: rumus titip, tagihan, status warna toko (ada tes: `npm test`)
 - `src/index.css`: token desain (warna, huruf, mode terang/gelap). Ubah di sini, jangan di komponen
-- `src/lib/dikte.ts`: dikte suara (Web Speech di browser, plugin pengenal suara di APK)
+- `src/lib/perekam.ts`, `android/app/src/main/java/id/ider/app/RekamService.java`: perekam suara (APK tetap merekam saat layar mati)
+- `src/lib/gemini.ts`: kirim rekaman ke aplikasi Gemini
 - `src/lib/drive.ts`: cadangan otomatis ke Google Drive
 - `src/config.ts`: kunci MapTiler dan Client ID Google yang ditanam
 
@@ -42,16 +43,24 @@ Peta dasar dari MapTiler (kunci di `src/config.ts`). Kunci itu terlihat oleh sia
 
 Server tile resmi OpenStreetMap (`tile.openstreetmap.org`) tidak boleh dipakai untuk aplikasi seperti ini. Paket gratis MapTiler hanya untuk pemakaian non-komersial; kalau Ider dijual, perlu paket berbayar.
 
-## Catatan kunjungan dan dikte
+## Catatan kunjungan
 
-Di layar Bayar (kunjungan biasa), Titipan pertama, dan Detail toko ada kolom catatan dengan tombol **Dikte**. Sales bicara setelah keluar dari toko, aplikasi menulis. Teks bisa langsung dirapikan dengan mengetik.
+Di layar Bayar, Titipan pertama, dan Detail toko ada kolom catatan (diketik; untuk bicara, pakai ikon mikrofon di keyboard HP). Catatan tampil di Detail toko dan catatan terbaru di kartu toko pada peta. Catatan tidak ikut ke nota.
 
-- Versi web: Web Speech API di Chrome, bahasa Indonesia. Butuh internet saat mendikte (suara dikenali di server Google). Catatan tersimpan offline seperti data lain.
-- APK: plugin `@capacitor-community/speech-recognition` memakai layanan pengenal suara Google di HP. Umumnya juga butuh internet.
-- Dikte berhenti sendiri setelah 8 detik tanpa suara.
-- Kalau tombol Dikte tidak muncul, ketuk ikon mikrofon di keyboard HP (Gboard).
+## Rekaman suara dan Gemini
 
-Catatan tampil di Detail toko (daftar lengkap) dan di kartu toko pada peta (catatan terbaru). Catatan tidak ikut ke nota.
+Tombol **+** di kanan bawah (Hari ini, Peta, Toko) berisi **Mulai merekam** dan **Tambah toko baru**.
+
+1. Mulai merekam: centang pernyataan bahwa orang yang direkam sudah tahu dan setuju, lalu Mulai. Selama merekam ada pita merah di atas layar (Jeda/Lanjut, Selesai).
+2. Selesai: pilih toko tempat rekaman disimpan (toko terdekat di atas bila GPS aktif), atau **Nanti saja**. Rekaman yang belum masuk toko muncul di Beranda.
+3. Di Detail toko, tombol **Transkrip dengan Gemini** mengirim rekaman ke aplikasi Gemini sebagai lampiran, dengan perintah transkrip + kesimpulan. Perintahnya juga disalin ke papan klip.
+
+Rinciannya:
+
+- **APK**: merekam lewat layanan latar depan Android (`RekamService`), jadi tetap jalan saat layar mati; ada notifikasi "Ider sedang merekam". Hasilnya M4A (AAC). Tombol Gemini membuka aplikasi Gemini langsung (`com.google.android.apps.bard`); bila Gemini tidak menerima, muncul daftar aplikasi.
+- **Web**: MediaRecorder di browser. Chrome di Android bisa memutus mikrofon saat layar mati atau pindah aplikasi, jadi tidak dijamin. Saat dikirim ke Gemini, rekaman WebM/Opus diubah dulu ke WAV 16 kHz (`src/lib/wav.ts`), lalu dibagikan lewat layar berbagi (pilih Gemini). Bila browser tidak bisa berbagi berkas, rekaman diunduh dan Gemini dibuka.
+- Gemini versi gratis hanya bisa memproses rekaman sampai **10 menit**.
+- Hasil Gemini tidak kembali otomatis ke Ider; salin lalu tempel di catatan toko bila perlu.
 
 ## Cadangan Google Drive
 
@@ -59,7 +68,8 @@ Versi web bisa mencadangkan otomatis ke Google Drive milik sales sendiri. Di APK
 
 Cara kerja:
 
-- Folder **Ider cadangan** di Drive, satu berkas per hari, 14 berkas terakhir disimpan. Sebelum memulihkan, keadaan saat itu disimpan dulu sebagai berkas "sebelum pulih".
+- Folder **Ider cadangan** di Drive, satu berkas JSON per hari, 14 berkas terakhir disimpan. Sebelum memulihkan, keadaan saat itu disimpan dulu sebagai berkas "sebelum pulih".
+- Foto toko dan rekaman diunggah **sekali** sebagai berkas terpisah (`foto-toko-…`, `rekaman-…`); berkas JSON harian hanya berisi rujukannya, jadi cadangan tetap kecil dan hemat kuota. Saat dipulihkan, foto dan rekaman diunduh kembali.
 - Izin yang diminta hanya `drive.file`: Ider hanya bisa melihat berkas yang ia buat sendiri.
 - Izin Google berlaku sekitar 1 jam. Selama berlaku, setiap perubahan dicadangkan diam-diam 15 detik kemudian. Setelah habis, jendela Google muncul sekejap saat menekan tombol simpan, lalu cadangan jalan lagi. Kalau ada perubahan yang belum tercadang, Beranda menampilkan "Cadangan Drive menunggu · ketuk".
 
@@ -75,12 +85,6 @@ Atur sekali (sekitar 10 menit, bisa dari HP tapi lebih nyaman di komputer):
 8. Di Ider → Akun → Cadangan data, ketuk **Hubungkan Google Drive**, pilih akun, lalu izinkan. Karena aplikasi masih status Testing, Google menampilkan peringatan "belum diverifikasi": pilih **Lanjutkan**.
 
 Client ID bukan rahasia, aman disimpan di repo.
-
-## Rekaman percakapan (opsional)
-
-Tombol "Rekam percakapan dengan pemilik" ada di layar kunjungan dan detail toko. Pemilik toko harus diberi tahu dan setuju (kotak centang wajib), dan selama merekam ada pita merah di atas layar. Rekaman tersimpan di HP, bisa diputar, dibagikan, dan dihapus. Tidak ada transkrip otomatis: jalur utama mencatat adalah dikte.
-
-Catatan: di APK rekaman memakai plugin `capacitor-voice-recorder`. Android bisa menghentikan mikrofon saat aplikasi di latar belakang atau layar mati.
 
 ## Titip ulang
 

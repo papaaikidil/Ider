@@ -285,25 +285,45 @@ export async function hapusSemua() {
   tandaiBerubah();
 }
 
-export async function ekspor(): Promise<string> {
-  const toko = await Promise.all((await db.toko.toArray()).map(async (t) => ({ ...t, foto: t.foto ? await blobKeDataUrl(t.foto) : undefined })));
-  const rekaman = await Promise.all((await db.rekaman.toArray()).map(async (r) => ({ ...r, audio: await blobKeDataUrl(r.audio) })));
+/**
+ * Susun cadangan JSON. Tanpa argumen: foto dan rekaman ikut di dalamnya (berkas cadangan manual).
+ * Dengan lampiranDrive: foto dan rekaman tidak ikut, cukup rujukan ke berkasnya di Drive
+ * (kunci "foto-<idToko>" / "rekaman-<idRekaman>"), supaya cadangan harian tetap kecil.
+ */
+export async function ekspor(lampiranDrive?: Record<string, string>): Promise<string> {
+  const toko = await Promise.all((await db.toko.toArray()).map(async (t) => {
+    if (!lampiranDrive) return { ...t, foto: t.foto ? await blobKeDataUrl(t.foto) : undefined };
+    const { foto, ...isi } = t;
+    return { ...isi, fotoDrive: foto ? lampiranDrive[`foto-${t.id}`] : undefined };
+  }));
+  const rekaman = await Promise.all((await db.rekaman.toArray()).map(async (r) => {
+    if (!lampiranDrive) return { ...r, audio: await blobKeDataUrl(r.audio) };
+    const { audio: _a, ...isi } = r;
+    return { ...isi, audioDrive: lampiranDrive[`rekaman-${r.id}`] };
+  }));
   return JSON.stringify({
-    app: 'ider', versi: 2, waktu: Date.now(),
+    app: 'ider', versi: 3, waktu: Date.now(),
     toko, rekaman, produk: await db.produk.toArray(), stok: await db.stok.toArray(), kunjungan: await db.kunjungan.toArray(),
     catatan: await db.catatan.toArray(),
   });
 }
 
-export async function impor(json: string) {
+/** Pulihkan dari cadangan. ambil dipakai untuk mengunduh foto/rekaman yang disimpan terpisah di Drive. */
+export async function impor(json: string, ambil?: (idBerkas: string) => Promise<Blob>) {
   const d = JSON.parse(json);
   if (d.app !== 'ider') throw new Error('Berkas ini bukan cadangan Ider');
+  const unduh = async (id?: string) => (id && ambil ? ambil(id).catch(() => undefined) : undefined);
   const toko: Toko[] = await Promise.all(
-    (d.toko as (Omit<Toko, 'foto'> & { foto?: string })[]).map(async (t) => ({ ...t, foto: t.foto ? await dataUrlKeBlob(t.foto) : undefined })),
+    (d.toko as (Omit<Toko, 'foto'> & { foto?: string; fotoDrive?: string })[]).map(async ({ fotoDrive, ...t }) => ({
+      ...t, foto: t.foto ? await dataUrlKeBlob(t.foto) : await unduh(fotoDrive),
+    })),
   );
-  const rekaman: Rekaman[] = await Promise.all(
-    (d.rekaman as (Omit<Rekaman, 'audio'> & { audio: string })[]).map(async (r) => ({ ...r, audio: await dataUrlKeBlob(r.audio) })),
-  );
+  const rekaman: Rekaman[] = (await Promise.all(
+    ((d.rekaman ?? []) as (Omit<Rekaman, 'audio'> & { audio?: string; audioDrive?: string })[]).map(async ({ audioDrive, ...r }) => {
+      const audio = r.audio ? await dataUrlKeBlob(r.audio) : await unduh(audioDrive);
+      return audio ? { ...r, audio } : undefined; // rekaman yang berkasnya hilang dilewati
+    }),
+  )).filter((r): r is Rekaman => !!r);
   sedangImpor = true;
   try {
     await db.transaction('rw', [db.toko, db.produk, db.stok, db.kunjungan, db.rekaman, db.catatan], async () => {

@@ -5,7 +5,7 @@ import { hariPendek, jam, nomorWa, rp } from '../lib/format';
 import { labelStatus } from '../lib/status';
 import { useNav } from '../lib/nav';
 import { Field, HeaderBack, Icon, inputCls, Kartu, Pill, TombolKedua, TombolUtama, useBlobUrl } from '../components/ui';
-import { DaftarRekaman, PerekamLipat } from '../components/Rekaman';
+import { DaftarRekaman } from '../components/Rekaman';
 import { CatatanBaru, DaftarCatatan } from '../components/Catatan';
 
 export default function DetailToko({ tokoId }: { tokoId: number }) {
@@ -76,8 +76,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
           )}
         </section>
 
-        <PerekamLipat tokoId={tokoId} namaToko={t.nama} />
-        <DaftarRekaman tokoId={tokoId} />
+        <DaftarRekaman tokoId={tokoId} namaToko={t.nama} />
 
         {ubah ? (
           <Kartu className="flex flex-col gap-3">

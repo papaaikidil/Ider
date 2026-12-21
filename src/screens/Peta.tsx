@@ -11,6 +11,7 @@ import { usePosisi } from '../lib/posisi';
 import { Icon, Pill, TombolUtama, useBlobUrl } from '../components/ui';
 import { tokoJadwalHariIni } from './Home';
 import { CatatanTerakhir } from '../components/Catatan';
+import { setSembunyiTambah } from '../components/Rekaman';
 
 const SVG: Record<Status, string> = {
   lancar: '<path d="m6 12 4 4 8-8"/>',
@@ -33,7 +34,6 @@ function ikon(t: Toko, st: Status, hariIni: boolean, pilih: boolean, aksen: stri
 type Filter = 'hari' | 'lewat' | 'semua';
 
 export default function Peta({ pilih }: { pilih?: number }) {
-  const nav = useNav();
   const s = useSettings();
   const tl = tileAktif();
   const { pos } = usePosisi();
@@ -104,6 +104,7 @@ export default function Peta({ pilih }: { pilih?: number }) {
   }, [sel, aktif]);
 
   const toko = aktif.find((t) => t.id === sel);
+  useEffect(() => { setSembunyiTambah(!!toko); return () => setSembunyiTambah(false); }, [toko]);
   const chip = (k: Filter, l: string) => (
     <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
       className={`h-11 rounded-full border-0 px-3.5 text-[13px] font-bold shadow-[0_2px_8px_rgba(15,23,42,0.15)] ${filter === k ? 'bg-accent text-white' : 'bg-card text-ink'}`}>{l} · {jumlah[k]}</button>
@@ -128,11 +129,6 @@ export default function Peta({ pilih }: { pilih?: number }) {
         )}
       </div>
 
-      {!toko && (
-        <button type="button" onClick={() => nav.buka({ n: 'tokoBaru' })} className="absolute bottom-5 right-4 z-[500] flex h-12 items-center gap-2 rounded-full border-0 bg-ink px-4 text-[14px] font-bold text-on-ink shadow-[0_4px_12px_rgba(15,23,42,0.3)]">
-          <Icon n="camera" s={20} /> Toko baru
-        </button>
-      )}
       {toko && <Sheet toko={toko} hariIni={hariIds.has(toko.id)} tutup={() => setSel(undefined)} />}
     </div>
   );

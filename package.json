@@ -11,7 +11,6 @@
     "sync": "npm run build && cap sync android"
   },
   "dependencies": {
-    "@capacitor-community/speech-recognition": "^7.0.1",
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
     "@capacitor/camera": "^8.2.8",
@@ -20,7 +19,6 @@
     "@capacitor/geolocation": "^8.2.6",
     "@capacitor/share": "^8.0.3",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
-    "capacitor-voice-recorder": "^7.0.6",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "html-to-image": "^2.0.1",

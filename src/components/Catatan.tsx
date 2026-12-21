@@ -1,40 +1,19 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, tambahCatatan } from '../lib/db';
-import { gabungTeks, useDikte } from '../lib/dikte';
 import { hariPendek, jam } from '../lib/format';
 import { segarkanTokenDrive } from '../lib/drive';
 import { Icon, Kartu } from './ui';
 
-/** Kolom catatan dengan tombol dikte. Teks hasil dikte bisa langsung dirapikan dengan mengetik. */
+/** Kolom catatan. Untuk bicara langsung, pakai ikon mikrofon di keyboard HP. */
 export function KolomCatatan({ nilai, onUbah, label = 'Catatan kunjungan', placeholder = 'Mis. minta tambah stok kacang, bayar sisanya minggu depan' }: {
   nilai: string; onUbah: (v: string) => void; label?: string; placeholder?: string;
 }) {
-  // ref menyimpan teks terbaru supaya dua hasil dikte beruntun tidak saling menimpa
-  const terkini = useRef(nilai);
-  terkini.current = nilai;
-  const d = useDikte((t) => { const n = gabungTeks(terkini.current, t); terkini.current = n; onUbah(n); });
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor="kolom-catatan" className="text-[15px] font-bold">{label}</label>
-        {d.didukung !== false && (
-          <button type="button" onClick={d.aktif ? d.berhenti : d.mulai} aria-pressed={d.aktif}
-            className={`inline-flex h-10 items-center gap-1.5 rounded-full border-0 px-3.5 text-[13px] font-bold ${d.aktif ? 'bg-[#DC2626] text-white' : 'bg-accent-soft text-accent'}`}>
-            <Icon n={d.aktif ? 'stop' : 'mic'} s={18} /> {d.aktif ? 'Berhenti' : 'Dikte'}
-          </button>
-        )}
-      </div>
+      <label htmlFor="kolom-catatan" className="text-[15px] font-bold">{label}</label>
       <textarea id="kolom-catatan" rows={3} value={nilai} onChange={(e) => onUbah(e.target.value)} placeholder={placeholder}
         className="box-border w-full resize-y rounded-xl border border-edge bg-card px-3.5 py-3 text-[15px] leading-relaxed text-ink" />
-      {d.aktif && (
-        <p role="status" className="flex items-start gap-2 rounded-xl bg-bad-soft px-3 py-2 text-[13px] text-bad-ink">
-          <span className="mt-1.5 size-2 flex-none animate-pulse rounded-full bg-[#DC2626]" />
-          <span>{d.sementara ? <i>{d.sementara}</i> : 'Mendengarkan… bicara saja, ketuk Berhenti kalau sudah.'}</span>
-        </p>
-      )}
-      {d.galat && <p className="rounded-xl bg-warn-soft px-3 py-2 text-[12.5px] text-warn-ink">{d.galat}</p>}
-      {d.didukung === false && <p className="text-[12px] text-mute">Untuk mendikte, ketuk ikon mikrofon di keyboard HP.</p>}
     </div>
   );
 }

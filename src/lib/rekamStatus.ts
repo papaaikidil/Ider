@@ -1,8 +1,18 @@
 import { useSyncExternalStore } from 'react';
 import * as P from './perekam';
+import { db } from './db';
 
-/** Status perekam berlaku di seluruh aplikasi: rekaman tetap jalan walau pindah layar. */
-interface S { status: 'idle' | 'rekam' | 'jeda'; tokoId?: number; namaToko?: string; mulai: number; terkumpul: number; galat?: string }
+/**
+ * Status perekam untuk seluruh aplikasi. Rekaman dimulai dari tombol + tanpa memilih toko;
+ * setelah selesai, rekaman disimpan dulu tanpa toko (tokoId 0) lalu sales memilih tokonya.
+ */
+interface S {
+  status: 'idle' | 'rekam' | 'jeda';
+  mulai: number; // waktu bagian rekaman terakhir dimulai
+  terkumpul: number; // durasi sebelum jeda terakhir
+  galat?: string;
+  menunggu?: number; // id rekaman yang sedang dipilihkan tokonya
+}
 
 let s: S = { status: 'idle', mulai: 0, terkumpul: 0 };
 const subs = new Set<() => void>();
@@ -14,40 +24,64 @@ export const durasiMs = (x: S, now = Date.now()) => x.terkumpul + (x.status === 
 
 export function format(ms: number): string {
   const d = Math.floor(ms / 1000);
-  return `${String(Math.floor(d / 60)).padStart(2, '0')}:${String(d % 60).padStart(2, '0')}`;
+  const j = Math.floor(d / 3600);
+  const mm = String(Math.floor((d % 3600) / 60)).padStart(2, '0');
+  const dd = String(d % 60).padStart(2, '0');
+  return j ? `${j}:${mm}:${dd}` : `${mm}:${dd}`;
 }
 
-export async function mulaiRekam(tokoId: number, namaToko: string) {
+export async function mulaiRekam() {
   if (s.status !== 'idle') return;
+  set({ galat: undefined });
   try {
     await P.mulaiRekam();
-    set({ status: 'rekam', tokoId, namaToko, mulai: Date.now(), terkumpul: 0, galat: undefined });
+    set({ status: 'rekam', mulai: Date.now(), terkumpul: 0 });
   } catch (e) {
     set({ galat: e instanceof Error ? e.message : 'Tidak bisa merekam' });
   }
 }
 
 export async function jedaRekam() {
-  if (s.status === 'rekam') { await P.jedaRekam(false); set({ status: 'jeda', terkumpul: durasiMs(s) }); }
+  if (s.status !== 'rekam') return;
+  await P.jedaRekam(false);
+  set({ status: 'jeda', terkumpul: durasiMs(s) });
 }
 export async function lanjutRekam() {
-  if (s.status === 'jeda') { await P.jedaRekam(true); set({ status: 'rekam', mulai: Date.now() }); }
+  if (s.status !== 'jeda') return;
+  await P.jedaRekam(true);
+  set({ status: 'rekam', mulai: Date.now() });
 }
 
-export async function berhentiRekam(): Promise<number | undefined> {
-  if (s.status === 'idle' || s.tokoId == null) return;
-  const { tokoId } = s;
+/** Selesai merekam: simpan tanpa toko, lalu buka pemilih toko. */
+export async function berhentiRekam(): Promise<void> {
+  if (s.status === 'idle') return;
+  const kira = durasiMs(s);
   try {
-    const id = await P.selesaiRekam(tokoId);
-    set({ status: 'idle', tokoId: undefined, namaToko: undefined, terkumpul: 0 });
-    return id;
+    const h = await P.selesaiRekam();
+    const dur = h.durasiMs ?? kira;
+    const id = await db.rekaman.add({ tokoId: 0, waktu: Date.now() - dur, durasiMs: dur, mime: h.mime, audio: h.audio, status: 'baru' });
+    set({ status: 'idle', terkumpul: 0, menunggu: id });
   } catch (e) {
-    set({ status: 'idle', galat: e instanceof Error ? e.message : 'Gagal menyimpan rekaman' });
+    set({ status: 'idle', terkumpul: 0, galat: e instanceof Error ? e.message : 'Gagal menyimpan rekaman' });
   }
 }
 
 export async function batalRekam() {
   await P.batalRekam();
-  set({ status: 'idle', tokoId: undefined, namaToko: undefined, terkumpul: 0 });
+  set({ status: 'idle', terkumpul: 0 });
+}
+
+export const bukaPilihToko = (rekamanId: number) => set({ menunggu: rekamanId });
+export const tutupPilihToko = () => set({ menunggu: undefined });
+export async function masukkanKeToko(rekamanId: number, tokoId: number) {
+  await db.rekaman.update(rekamanId, { tokoId });
+  set({ menunggu: undefined });
 }
 export const hapusGalat = () => set({ galat: undefined });
+
+/** APK: bila layanan perekam masih jalan (mis. tampilan dimuat ulang), sambungkan lagi statusnya. */
+export async function pulihkanStatusRekam() {
+  const st = await P.statusAsli();
+  if (!st?.merekam || s.status !== 'idle') return;
+  set(st.dijeda ? { status: 'jeda', terkumpul: st.durasiMs } : { status: 'rekam', mulai: Date.now() - st.durasiMs, terkumpul: 0 });
+}

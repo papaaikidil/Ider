@@ -5,7 +5,6 @@ import { hitungItem, hitungKunjungan } from '../lib/hitung';
 import { rp } from '../lib/format';
 import { useNav } from '../lib/nav';
 import { Footer, HeaderBack, Icon, Kartu, Kosong, Langkah, Stepper, TombolUtama } from '../components/ui';
-import { PerekamLipat } from '../components/Rekaman';
 import { KolomCatatan } from '../components/Catatan';
 import { segarkanTokenDrive } from '../lib/drive';
 
@@ -58,7 +57,6 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
             </div>
           ))}
           <Kartu><KolomCatatan nilai={catatan} onUbah={setCatatan} /></Kartu>
-          <PerekamLipat tokoId={tokoId} namaToko={toko.nama} />
         </div>
         <Footer>
           <div className="mb-2.5 flex items-baseline justify-between"><p className="text-[13px] font-semibold text-sub">Nilai titipan · {qty} pcs</p><p className="text-[22px] font-extrabold">{rp(total)}</p></div>
@@ -118,7 +116,6 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
             </div>
           );
         })}
-        <PerekamLipat tokoId={tokoId} namaToko={toko.nama} />
       </div>
       <Footer>
         <div className="flex flex-col gap-1">

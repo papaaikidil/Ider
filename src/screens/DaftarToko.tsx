@@ -20,7 +20,7 @@ export default function DaftarToko() {
   }, [semua, q, nonaktif]);
 
   return (
-    <div className="flex flex-col gap-3 px-4 pb-6 pt-4">
+    <div className="flex flex-col gap-3 px-4 pb-24 pt-4">
       <header className="pt-safe flex items-center justify-between gap-3">
         <h1 className="text-[24px] font-extrabold tracking-[-0.02em]">Toko</h1>
         <button type="button" onClick={() => nav.buka({ n: 'tokoBaru' })} className="flex h-11 items-center gap-2 rounded-full border-0 bg-ink px-4 text-[14px] font-bold text-on-ink">

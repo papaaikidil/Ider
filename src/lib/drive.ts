@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { ekspor, impor, saatDataBerubah } from './db';
+import { db, ekspor, impor, saatDataBerubah } from './db';
 import { getSettings, setSettings } from './settings';
 import { GOOGLE_CLIENT_ID } from '../config';
 
@@ -20,6 +20,10 @@ const AWALAN = 'ider-cadangan-';
 const SIMPAN_BERKAS = 14;
 const KUNCI_TOKEN = 'ider.driveToken';
 const KUNCI_TERTUNDA = 'ider.driveTertunda';
+const KUNCI_LAMPIRAN = 'ider.driveLampiran'; // { "foto-3": idBerkas, "rekaman-7": idBerkas }
+
+const bacaLampiran = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(KUNCI_LAMPIRAN) ?? '{}') as Record<string, string>; } catch { return {}; } };
+const simpanLampiran = (m: Record<string, string>) => localStorage.setItem(KUNCI_LAMPIRAN, JSON.stringify(m));
 const API = 'https://www.googleapis.com';
 
 export const driveBisa = () => !Capacitor.isNativePlatform();
@@ -152,18 +156,54 @@ async function folderCadangan(token: string): Promise<string> {
     const r = await api(token, '/drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: NAMA_FOLDER, mimeType: 'application/vnd.google-apps.folder' }) });
     baru = ((await r.json()) as { id: string }).id;
   }
+  if (baru !== id) simpanLampiran({}); // folder baru: foto dan rekaman perlu diunggah ulang
   setSettings({ driveFolderId: baru });
   return baru;
 }
 
 const tanggalLokal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+/** Unggah satu berkas baru ke folder cadangan, kembalikan id berkasnya. */
+async function unggahBerkas(token: string, folder: string, nama: string, isi: Blob, mime: string): Promise<string> {
+  const awal = await api(token, `${API}/upload/drive/v3/files?uploadType=resumable&fields=id`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime },
+    body: JSON.stringify({ name: nama, parents: [folder], mimeType: mime }),
+  });
+  const lokasi = awal.headers.get('Location');
+  if (!lokasi) throw new Error('Drive tidak memberi alamat unggahan');
+  const r = await fetch(lokasi, { method: 'PUT', headers: { 'Content-Type': mime }, body: isi });
+  if (r.status === 401) { buangToken(); throw new TokenHabis('Izin Google habis'); }
+  if (!r.ok) throw new Error(`Unggah ${nama} gagal (${r.status})`);
+  return ((await r.json()) as { id: string }).id;
+}
+
+/** Foto toko dan rekaman diunggah sekali saja, sebagai berkas terpisah. */
+async function unggahLampiran(token: string, folder: string): Promise<Record<string, string>> {
+  const peta = bacaLampiran();
+  for (const t of await db.toko.toArray()) {
+    const k = `foto-${t.id}`;
+    if (!t.foto || peta[k]) continue;
+    peta[k] = await unggahBerkas(token, folder, `foto-toko-${t.id}.jpg`, t.foto, t.foto.type || 'image/jpeg');
+    simpanLampiran(peta);
+  }
+  for (const r of await db.rekaman.toArray()) {
+    const k = `rekaman-${r.id}`;
+    if (peta[k]) continue;
+    const ext = r.mime.includes('webm') ? 'webm' : r.mime.includes('aac') ? 'aac' : 'm4a';
+    peta[k] = await unggahBerkas(token, folder, `rekaman-${r.id}-${tanggalLokal(new Date(r.waktu))}.${ext}`, r.audio, r.mime.split(';')[0] || 'audio/mp4');
+    simpanLampiran(peta);
+  }
+  return peta;
+}
+
 async function unggah(token: string, akhiran = ''): Promise<void> {
   const folder = await folderCadangan(token);
+  const lampiran = await unggahLampiran(token, folder);
   const nama = `${AWALAN}${tanggalLokal()}${akhiran}.json`;
   const ada = (await (await api(token, `/drive/v3/files?fields=files(id)&q=${q(`name='${nama}' and '${folder}' in parents and trashed=false`)}`)).json()) as { files: { id: string }[] };
   const id = ada.files[0]?.id;
-  const isi = new Blob([await ekspor()], { type: 'application/json' });
+  const isi = new Blob([await ekspor(lampiran)], { type: 'application/json' });
 
   // Unggahan bertahap (resumable): aman untuk berkas besar karena foto dan rekaman ikut.
   const awal = await api(token, id ? `${API}/upload/drive/v3/files/${id}?uploadType=resumable` : `${API}/upload/drive/v3/files?uploadType=resumable`, {
@@ -187,7 +227,7 @@ async function unggah(token: string, akhiran = ''): Promise<void> {
   }
 
   // Simpan 14 hari terakhir saja.
-  const semua = (await (await api(token, `/drive/v3/files?pageSize=100&orderBy=name desc&fields=files(id,name)&q=${q(`'${folder}' in parents and trashed=false`)}`)).json()) as { files: { id: string; name: string }[] };
+  const semua = (await (await api(token, `/drive/v3/files?pageSize=100&orderBy=name desc&fields=files(id,name)&q=${q(`'${folder}' in parents and name contains '${AWALAN}' and trashed=false`)}`)).json()) as { files: { id: string; name: string }[] };
   const lama = semua.files.filter((f) => f.name.startsWith(AWALAN)).slice(SIMPAN_BERKAS);
   for (const f of lama) await api(token, `/drive/v3/files/${f.id}`, { method: 'DELETE' }).catch(() => undefined);
 
@@ -277,7 +317,7 @@ export interface BerkasCadangan { id: string; name: string; modifiedTime: string
 export function daftarCadanganDrive() {
   return jalankan(() => denganToken(async (t) => {
     const folder = await folderCadangan(t);
-    const r = (await (await api(t, `/drive/v3/files?pageSize=${SIMPAN_BERKAS}&orderBy=name desc&fields=files(id,name,modifiedTime,size)&q=${q(`'${folder}' in parents and trashed=false`)}`)).json()) as { files: BerkasCadangan[] };
+    const r = (await (await api(t, `/drive/v3/files?pageSize=30&orderBy=name desc&fields=files(id,name,modifiedTime,size)&q=${q(`'${folder}' in parents and name contains '${AWALAN}' and trashed=false`)}`)).json()) as { files: BerkasCadangan[] };
     return r.files.filter((f) => f.name.startsWith(AWALAN));
   }));
 }
@@ -288,7 +328,13 @@ export function pulihkanDariDrive(id: string) {
     if (!teks.includes('"app":"ider"')) throw new Error('Berkas ini bukan cadangan Ider');
     // Simpan dulu keadaan sekarang, supaya salah pilih cadangan masih bisa dibatalkan.
     await unggah(t, `-sebelum-pulih-${String(new Date().getHours()).padStart(2, '0')}${String(new Date().getMinutes()).padStart(2, '0')}`);
-    await impor(teks);
+    await impor(teks, async (idBerkas) => (await api(t, `/drive/v3/files/${idBerkas}?alt=media`)).blob());
+    // Catat ulang berkas foto/rekaman yang sudah ada di Drive, supaya tidak diunggah lagi.
+    const d = JSON.parse(teks) as { toko?: { id: number; fotoDrive?: string }[]; rekaman?: { id: number; audioDrive?: string }[] };
+    const peta: Record<string, string> = {};
+    d.toko?.forEach((x) => { if (x.fotoDrive) peta[`foto-${x.id}`] = x.fotoDrive; });
+    d.rekaman?.forEach((x) => { if (x.audioDrive) peta[`rekaman-${x.id}`] = x.audioDrive; });
+    simpanLampiran(peta);
     tandaiTertunda(false);
     return true;
   }));
@@ -299,6 +345,7 @@ export function putuskanDrive() {
   if (t) try { gis()?.accounts.oauth2.revoke(t); } catch { /* abaikan */ }
   buangToken();
   tandaiTertunda(false);
+  simpanLampiran({});
   setSettings({ driveTerhubung: false, driveEmail: '', driveFolderId: undefined });
   set({ pesan: '' });
 }

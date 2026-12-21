@@ -8,6 +8,7 @@ import { useSettings } from '../lib/settings';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { Dot, Icon, Kosong, Pill } from '../components/ui';
+import { RekamanTanpaToko } from '../components/Rekaman';
 
 export function tokoJadwalHariIni(semua: Toko[], now = Date.now()): Toko[] {
   const batas = akhirHari(now);
@@ -54,7 +55,7 @@ export default function Home() {
   const cadAman = viaDrive ? !drv.tertunda : !lamaCad;
 
   return (
-    <div className="flex flex-col gap-3.5 px-5 pb-6 pt-5">
+    <div className="flex flex-col gap-3.5 px-5 pb-24 pt-5">
       <header className="pt-safe flex flex-col gap-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-0.5">
@@ -69,6 +70,8 @@ export default function Home() {
           <span>{cadangan}</span>
         </button>
       </header>
+
+      <RekamanTanpaToko />
 
       {semua && semua.filter((t) => t.aktif).length === 0 ? (
         <Kosong judul="Belum ada toko" isi="Mulai dengan memotret toko pertama. Lokasinya tercatat otomatis. Isi juga daftar produk di menu Akun.">
