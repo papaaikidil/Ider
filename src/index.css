@@ -5,20 +5,50 @@
 @theme inline {
   --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
   --color-accent: var(--accent);
-  --color-accent-soft: color-mix(in srgb, var(--accent) 12%, white);
-  --color-ink: #0F172A;
-  --color-sub: #475569;
-  --color-mute: #64748B;
-  --color-surface: #F4F6F8;
-  --color-card: #FFFFFF;
-  --color-line: #E2E8F0;
-  --color-line2: #EEF2F6;
-  --color-edge: #CBD5E1;
-  --color-field: #F8FAFC;
+  --color-accent-soft: color-mix(in srgb, var(--accent) 12%, var(--c-card));
+  --color-ink: var(--c-ink);
+  --color-on-ink: var(--c-on-ink);
+  --color-sub: var(--c-sub);
+  --color-mute: var(--c-mute);
+  --color-surface: var(--c-surface);
+  --color-card: var(--c-card);
+  --color-line: var(--c-line);
+  --color-line2: var(--c-line2);
+  --color-edge: var(--c-edge);
+  --color-field: var(--c-field);
   --color-ok: #16A34A;
   --color-warn: #EAB308;
   --color-bad: #DC2626;
   --color-prospek: #94A3B8;
+  --color-ok-soft: var(--c-ok-soft);
+  --color-ok-ink: var(--c-ok-ink);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-warn-ink: var(--c-warn-ink);
+  --color-warn-line: var(--c-warn-line);
+  --color-bad-soft: var(--c-bad-soft);
+  --color-bad-ink: var(--c-bad-ink);
+}
+
+/* Terang adalah bawaan. Kelas .gelap dipasang di <html> oleh App. Nota (.terang) selalu terang karena dibagikan sebagai gambar. */
+:root, .terang {
+  --c-ink: #0F172A; --c-on-ink: #FFFFFF; --c-sub: #475569; --c-mute: #64748B;
+  --c-surface: #F4F6F8; --c-card: #FFFFFF; --c-line: #E2E8F0; --c-line2: #EEF2F6; --c-edge: #CBD5E1; --c-field: #F8FAFC;
+  --c-ok-soft: #DCFCE7; --c-ok-ink: #166534; --c-warn-soft: #FEF9C3; --c-warn-ink: #713F12; --c-warn-line: #FDE68A;
+  --c-bad-soft: #FEE2E2; --c-bad-ink: #991B1B; --c-map: #E8EEE4; --c-hint: #64748B;
+  color: var(--c-ink);
+}
+:root.gelap {
+  --c-ink: #F1F5F9; --c-on-ink: #0F172A; --c-sub: #CBD5E1; --c-mute: #94A3B8;
+  --c-surface: #0B1220; --c-card: #172033; --c-line: #263248; --c-line2: #1E293B; --c-edge: #3B4A63; --c-field: #111A2B;
+  --c-ok-soft: #14532D; --c-ok-ink: #BBF7D0; --c-warn-soft: #422006; --c-warn-ink: #FDE68A; --c-warn-line: #854D0E;
+  --c-bad-soft: #450A0A; --c-bad-ink: #FECACA; --c-map: #1E293B; --c-hint: #94A3B8;
+  color-scheme: dark;
+}
+:root.gelap .terang {
+  --c-ink: #0F172A; --c-on-ink: #FFFFFF; --c-sub: #475569; --c-mute: #64748B;
+  --c-surface: #F4F6F8; --c-card: #FFFFFF; --c-line: #E2E8F0; --c-line2: #EEF2F6; --c-edge: #CBD5E1; --c-field: #F8FAFC;
+  --c-ok-soft: #DCFCE7; --c-ok-ink: #166534; --c-warn-soft: #FEF9C3; --c-warn-ink: #713F12; --c-warn-line: #FDE68A;
+  --c-bad-soft: #FEE2E2; --c-bad-ink: #991B1B;
 }
 
 :root { --accent: #1D4ED8; }
@@ -34,8 +64,8 @@ body {
 }
 button, input, select { font-family: inherit; }
 button { cursor: pointer; }
-input::placeholder { color: #64748B; }
-.leaflet-container { font-family: var(--font-sans); background: #E8EEE4; }
+input::placeholder { color: var(--c-hint); }
+.leaflet-container { font-family: var(--font-sans); background: var(--c-map); }
 .leaflet-div-icon { background: transparent; border: 0; }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 .pt-safe { padding-top: env(safe-area-inset-top); }

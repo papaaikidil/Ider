@@ -6,8 +6,12 @@ export interface Settings {
   hp: string; // no. HP di nota
   siklus: number; // hari antar kunjungan
   accent: string;
-  tileUrl: string; // mis. https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=...
+  tileUrl: string; // dipakai bila penyedia = 'sendiri'
   tileAttribution: string;
+  petaPenyedia: 'maptiler' | 'stadia' | 'sendiri' | '';
+  petaKunci: string; // kunci API MapTiler / Stadia
+  tema: 'sistem' | 'terang' | 'gelap';
+  sudahSambut: boolean; // layar sambutan sudah dilewati
   aiUrl: string; // alamat Worker Cloudflare untuk transkrip & ringkasan
   aiToken: string;
   lastBackup?: number;
@@ -19,6 +23,8 @@ const DEFAULTS: Settings = {
   nama: '', usaha: '', hp: '', siklus: 14, accent: AKSEN[0],
   tileUrl: (import.meta.env.VITE_TILE_URL as string | undefined) ?? '',
   tileAttribution: (import.meta.env.VITE_TILE_ATTRIBUTION as string | undefined) ?? '',
+  petaPenyedia: (import.meta.env.VITE_TILE_URL as string | undefined) ? 'sendiri' : '',
+  petaKunci: '', tema: 'sistem', sudahSambut: false,
   aiUrl: (import.meta.env.VITE_AI_URL as string | undefined) ?? '',
   aiToken: '',
 };

@@ -46,7 +46,7 @@ export function Perekam({ tokoId, namaToko }: { tokoId: number; namaToko: string
 
       {aktifDiSini && (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between rounded-xl bg-[#FEE2E2] px-3 py-2.5 text-[#991B1B]">
+          <div className="flex items-center justify-between rounded-xl bg-bad-soft px-3 py-2.5 text-bad-ink">
             <span className="flex items-center gap-2 text-[13px] font-bold">
               <span className={`size-2.5 rounded-full bg-[#DC2626] ${r.status === 'rekam' ? 'animate-pulse' : ''}`} />
               {r.status === 'rekam' ? 'Merekam' : 'Dijeda'}
@@ -59,20 +59,20 @@ export function Perekam({ tokoId, namaToko }: { tokoId: number; namaToko: string
               <Icon n={r.status === 'rekam' ? 'pause' : 'play'} /> {r.status === 'rekam' ? 'Jeda' : 'Lanjut'}
             </button>
             <button type="button" onClick={() => void berhentiRekam()}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl border-0 bg-ink text-[14px] font-bold text-white">
+              className="flex h-12 items-center justify-center gap-2 rounded-xl border-0 bg-ink text-[14px] font-bold text-on-ink">
               <Icon n="stop" /> Selesai
             </button>
           </div>
-          <button type="button" onClick={() => void batalRekam()} className="h-9 border-0 bg-transparent text-[12.5px] font-bold text-[#B91C1C]">Buang rekaman ini</button>
+          <button type="button" onClick={() => void batalRekam()} className="h-9 border-0 bg-transparent text-[12.5px] font-bold text-bad-ink">Buang rekaman ini</button>
         </div>
       )}
 
-      {aktifDiLain && <p className="rounded-xl bg-[#FEF9C3] p-3 text-[13px] font-semibold text-[#713F12]">Sedang merekam di {r.namaToko}. Selesaikan dulu rekaman itu.</p>}
+      {aktifDiLain && <p className="rounded-xl bg-warn-soft p-3 text-[13px] font-semibold text-warn-ink">Sedang merekam di {r.namaToko}. Selesaikan dulu rekaman itu.</p>}
 
       {r.galat && (
-        <div className="flex items-start justify-between gap-2 rounded-xl bg-[#FEE2E2] p-3 text-[13px] text-[#991B1B]">
+        <div className="flex items-start justify-between gap-2 rounded-xl bg-bad-soft p-3 text-[13px] text-bad-ink">
           <p>{r.galat}</p>
-          <button type="button" aria-label="Tutup" onClick={hapusGalat} className="border-0 bg-transparent p-0 text-[#991B1B]"><Icon n="x" s={16} /></button>
+          <button type="button" aria-label="Tutup" onClick={hapusGalat} className="border-0 bg-transparent p-0 text-bad-ink"><Icon n="x" s={16} /></button>
         </div>
       )}
     </Kartu>
@@ -86,11 +86,11 @@ export function PitaRekam({ bukaToko }: { bukaToko: (id: number) => void }) {
   if (r.status === 'idle' || r.tokoId == null) return null;
   return (
     <div className="pt-safe flex flex-none items-center gap-3 bg-[#DC2626] px-4 py-2 text-white">
-      <span className={`size-2.5 rounded-full bg-white ${r.status === 'rekam' ? 'animate-pulse' : ''}`} />
+      <span className={`size-2.5 rounded-full bg-card ${r.status === 'rekam' ? 'animate-pulse' : ''}`} />
       <button type="button" onClick={() => bukaToko(r.tokoId!)} className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left text-[13px] font-bold text-white">
         {r.status === 'rekam' ? 'Merekam' : 'Dijeda'} · {r.namaToko} · {format(durasiMs(r, now))}
       </button>
-      <button type="button" onClick={() => void berhentiRekam()} className="h-8 rounded-lg border-0 bg-white px-3 text-[12.5px] font-bold text-[#991B1B]">Selesai</button>
+      <button type="button" onClick={() => void berhentiRekam()} className="h-8 rounded-lg border-0 bg-card px-3 text-[12.5px] font-bold text-bad-ink">Selesai</button>
     </div>
   );
 }
@@ -107,7 +107,7 @@ function KartuRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
     <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-card p-3.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[13.5px] font-bold">{hariPendek(r.waktu)} · {jam(r.waktu)} · {format(r.durasiMs)}</p>
-        <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${r.status === 'selesai' ? 'bg-[#DCFCE7] text-[#166534]' : r.status === 'gagal' ? 'bg-[#FEE2E2] text-[#991B1B]' : r.status === 'proses' ? 'bg-accent-soft text-accent' : 'bg-[#F1F5F9] text-sub'}`}>
+        <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${r.status === 'selesai' ? 'bg-ok-soft text-ok-ink' : r.status === 'gagal' ? 'bg-bad-soft text-bad-ink' : r.status === 'proses' ? 'bg-accent-soft text-accent' : 'bg-[#F1F5F9] text-sub'}`}>
           {r.status === 'selesai' ? 'Siap' : r.status === 'gagal' ? 'Gagal' : r.status === 'proses' ? 'Diproses…' : 'Belum diproses'}
         </span>
       </div>
@@ -130,7 +130,7 @@ function KartuRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
           )}
         </>
       )}
-      {r.status === 'gagal' && <p className="text-[12.5px] text-[#991B1B]">{r.galat}</p>}
+      {r.status === 'gagal' && <p className="text-[12.5px] text-bad-ink">{r.galat}</p>}
       <div className="flex gap-2">
         {(r.status === 'baru' || r.status === 'gagal') && (
           <button type="button" onClick={() => void prosesRekaman(r.id!, namaToko)} className="h-10 flex-1 rounded-lg border-0 bg-accent text-[13px] font-bold text-white">
@@ -138,7 +138,7 @@ function KartuRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
           </button>
         )}
         <button type="button" onClick={() => void bagikanBerkas(r.audio, `rekaman-${r.waktu}.${r.mime.includes('webm') ? 'webm' : 'aac'}`, 'Rekaman percakapan')} className="h-10 rounded-lg border border-edge bg-card px-3 text-[13px] font-bold">Bagikan</button>
-        <button type="button" onClick={() => { if (confirm('Hapus rekaman ini? Tidak bisa dikembalikan.')) void db.rekaman.delete(r.id!); }} className="h-10 rounded-lg border border-edge bg-card px-3 text-[13px] font-bold text-[#B91C1C]">Hapus</button>
+        <button type="button" onClick={() => { if (confirm('Hapus rekaman ini? Tidak bisa dikembalikan.')) void db.rekaman.delete(r.id!); }} className="h-10 rounded-lg border border-edge bg-card px-3 text-[13px] font-bold text-bad-ink">Hapus</button>
       </div>
     </div>
   );

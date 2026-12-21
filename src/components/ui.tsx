@@ -95,14 +95,14 @@ export function TombolKedua({ children, onClick, className = '', disabled }: { c
 
 export function Stepper({ nilai, onUbah, label, warna, maks = 999 }: { nilai: number; onUbah: (n: number) => void; label: string; warna?: 'rusak'; maks?: number }) {
   const r = warna === 'rusak';
-  const btn = `flex size-11 items-center justify-center border-0 ${r ? 'bg-[#FFFBEB] text-[#92400E]' : 'bg-field text-ink'}`;
+  const btn = `flex size-11 items-center justify-center border-0 ${r ? 'bg-warn-soft text-warn-ink' : 'bg-field text-ink'}`;
   const klem = (n: number) => Math.max(0, Math.min(maks, Number.isFinite(n) ? n : 0));
   return (
-    <div className={`flex flex-none items-center overflow-hidden rounded-xl border ${r ? 'border-[#FDE68A]' : 'border-line'}`}>
+    <div className={`flex flex-none items-center overflow-hidden rounded-xl border ${r ? 'border-warn-line' : 'border-line'}`}>
       <button type="button" aria-label={`Kurangi ${label}`} onClick={() => onUbah(klem(nilai - 1))} className={btn}><Icon n="minus" w={2.4} /></button>
       <input aria-label={label} inputMode="numeric" value={String(nilai)} onFocus={(e) => e.target.select()}
         onChange={(e) => onUbah(klem(parseInt(e.target.value.replace(/\D/g, ''), 10)))}
-        className={`h-11 w-14 border-0 bg-card p-0 text-center text-[18px] font-extrabold ${r ? 'text-[#92400E]' : 'text-ink'}`} />
+        className={`h-11 w-14 border-0 bg-card p-0 text-center text-[18px] font-extrabold ${r ? 'text-warn-ink' : 'text-ink'}`} />
       <button type="button" aria-label={`Tambah ${label}`} onClick={() => onUbah(klem(nilai + 1))} className={btn}><Icon n="plus" w={2.4} /></button>
     </div>
   );
@@ -115,7 +115,7 @@ export function Kartu({ children, className = '' }: { children: ReactNode; class
 export function Field({ label, children, wajib }: { label: string; children: ReactNode; wajib?: boolean }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] font-bold">{label}{wajib && <span className="text-[#B91C1C]"> *</span>}</span>
+      <span className="text-[13px] font-bold">{label}{wajib && <span className="text-bad-ink"> *</span>}</span>
       {children}
     </label>
   );

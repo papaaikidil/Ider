@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, ekspor, impor, isiDataContoh } from '../lib/db';
+import { db, ekspor, hapusSemua, impor, isiDataContoh } from '../lib/db';
 import { rp } from '../lib/format';
 import { AKSEN, setSettings, useSettings } from '../lib/settings';
 import { bagikanBerkas, bukaBerkas } from '../lib/perangkat';
 import { usePosisi } from '../lib/posisi';
+import { PENYEDIA, tileAktif } from '../lib/peta';
 import { Field, inputCls, Kartu, TombolKedua } from '../components/ui';
 
 const Bagian = ({ judul, children, cat }: { judul: string; children: ReactNode; cat?: string }) => (
@@ -51,7 +52,16 @@ export default function Akun() {
         <div className="flex gap-3">
           {AKSEN.map((c) => (
             <button key={c} type="button" aria-label={`Warna ${c}`} aria-pressed={s.accent === c} onClick={() => setSettings({ accent: c })}
-              className="size-11 rounded-full border-4 border-white" style={{ background: c, boxShadow: s.accent === c ? `0 0 0 3px ${c}` : '0 0 0 1px #CBD5E1' }} />
+              className="size-11 rounded-full border-4 border-card" style={{ background: c, boxShadow: s.accent === c ? `0 0 0 3px ${c}` : '0 0 0 1px #CBD5E1' }} />
+          ))}
+        </div>
+      </Bagian>
+
+      <Bagian judul="Tampilan">
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tema">
+          {([['sistem', 'Ikut HP'], ['terang', 'Terang'], ['gelap', 'Gelap']] as const).map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={s.tema === k} onClick={() => setSettings({ tema: k })}
+              className={`h-11 rounded-xl border text-[13px] font-bold ${s.tema === k ? 'border-accent bg-accent-soft text-accent' : 'border-edge bg-card'}`}>{l}</button>
           ))}
         </div>
       </Bagian>
@@ -78,9 +88,21 @@ export default function Akun() {
         <Field label="Kata sandi server"><input type="password" autoComplete="off" className={inputCls} value={s.aiToken} onChange={(e) => setSettings({ aiToken: e.target.value })} /></Field>
       </Bagian>
 
-      <Bagian judul="Peta dasar" cat="Alamat tile peta dari penyedia yang mengizinkan dipakai di aplikasi (MapTiler, Stadia, atau server sendiri). Server tile resmi OpenStreetMap tidak boleh dipakai untuk aplikasi seperti ini.">
-        <Field label="Alamat tile"><input className={inputCls} value={s.tileUrl} onChange={(e) => setSettings({ tileUrl: e.target.value.trim() })} placeholder="https://…/{z}/{x}/{y}.png?key=…" /></Field>
-        <Field label="Teks hak cipta peta"><input className={inputCls} value={s.tileAttribution} onChange={(e) => setSettings({ tileAttribution: e.target.value })} placeholder="© MapTiler © OpenStreetMap" /></Field>
+      <Bagian judul="Peta dasar" cat={PENYEDIA.find((x) => x.id === s.petaPenyedia)?.info ?? 'Pilih penyedia gambar peta. Server tile resmi OpenStreetMap tidak boleh dipakai untuk aplikasi seperti ini.'}>
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Penyedia peta">
+          {PENYEDIA.map((x) => (
+            <button key={x.id} type="button" role="radio" aria-checked={s.petaPenyedia === x.id} onClick={() => setSettings({ petaPenyedia: x.id })}
+              className={`h-11 rounded-xl border px-1 text-[12.5px] font-bold ${s.petaPenyedia === x.id ? 'border-accent bg-accent-soft text-accent' : 'border-edge bg-card'}`}>{x.nama}</button>
+          ))}
+        </div>
+        {(s.petaPenyedia === 'maptiler' || s.petaPenyedia === 'stadia') && (
+          <Field label="Kunci API"><input className={inputCls} autoComplete="off" value={s.petaKunci} onChange={(e) => setSettings({ petaKunci: e.target.value.trim() })} placeholder="tempel kunci di sini" /></Field>
+        )}
+        {s.petaPenyedia === 'sendiri' && (<>
+          <Field label="Alamat tile"><input className={inputCls} value={s.tileUrl} onChange={(e) => setSettings({ tileUrl: e.target.value.trim() })} placeholder="https://…/{z}/{x}/{y}.png" /></Field>
+          <Field label="Teks hak cipta peta"><input className={inputCls} value={s.tileAttribution} onChange={(e) => setSettings({ tileAttribution: e.target.value })} placeholder="© penyedia peta" /></Field>
+        </>)}
+        <p className="text-[12.5px] font-semibold text-sub">{tileAktif(s) ? 'Peta aktif. Buka tab Peta untuk melihatnya.' : 'Peta belum aktif.'}</p>
       </Bagian>
 
       <Bagian judul="Cadangan data" cat="Cadangan otomatis ke Google Drive menyusul. Sementara ini buat cadangan manual, lalu simpan berkasnya di Drive. Semua data (toko, foto, rekaman) ikut.">
@@ -92,6 +114,12 @@ export default function Akun() {
       {(nToko ?? 0) === 0 && (
         <Bagian judul="Coba aplikasi" cat="Mengisi 6 toko dan 4 produk contoh di sekitar lokasimu.">
           <TombolKedua onClick={() => void isiDataContoh(pos ?? { lat: -8.0654, lng: 111.9025 })}>Isi data contoh</TombolKedua>
+        </Bagian>
+      )}
+      {(nToko ?? 0) > 0 && (
+        <Bagian judul="Mulai dari awal" cat="Menghapus semua toko, produk, stok, kunjungan, foto, dan rekaman di HP ini. Buat cadangan dulu kalau datanya asli.">
+          <button type="button" className="h-12 rounded-xl border border-bad bg-card text-[14px] font-bold text-bad-ink"
+            onClick={() => { if (confirm('Hapus SEMUA data di HP ini? Ini tidak bisa dibatalkan.')) void hapusSemua().then(() => setInfo('Semua data sudah dihapus.')); }}>Hapus semua data</button>
         </Bagian>
       )}
       <p className="text-center text-[12px] text-mute">Ider 0.1 · data tersimpan di HP ini</p>

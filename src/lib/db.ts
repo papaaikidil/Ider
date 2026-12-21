@@ -220,6 +220,13 @@ const blobKeDataUrl = (b: Blob) =>
   });
 const dataUrlKeBlob = async (u: string) => (await fetch(u)).blob();
 
+/** Kosongkan semua tabel (toko, produk, stok, kunjungan, rekaman). Pengaturan di Akun tidak ikut terhapus. */
+export async function hapusSemua() {
+  await db.transaction('rw', [db.toko, db.produk, db.stok, db.kunjungan, db.rekaman], async () => {
+    await Promise.all([db.toko.clear(), db.produk.clear(), db.stok.clear(), db.kunjungan.clear(), db.rekaman.clear()]);
+  });
+}
+
 export async function ekspor(): Promise<string> {
   const toko = await Promise.all((await db.toko.toArray()).map(async (t) => ({ ...t, foto: t.foto ? await blobKeDataUrl(t.foto) : undefined })));
   const rekaman = await Promise.all((await db.rekaman.toArray()).map(async (r) => ({ ...r, audio: await blobKeDataUrl(r.audio) })));

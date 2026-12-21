@@ -72,9 +72,9 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
             </div>
           </div>
           {sisa <= 0 ? (
-            <div className="flex items-center gap-2.5 rounded-xl bg-[#DCFCE7] px-3 py-2.5 text-[#166534]"><Icon n="check" s={20} w={2.4} /><p className="text-[13.5px] font-bold">Lunas, tidak ada piutang</p></div>
+            <div className="flex items-center gap-2.5 rounded-xl bg-ok-soft px-3 py-2.5 text-ok-ink"><Icon n="check" s={20} w={2.4} /><p className="text-[13.5px] font-bold">Lunas, tidak ada piutang</p></div>
           ) : (
-            <div className="flex flex-col gap-0.5 rounded-xl bg-[#FEF9C3] px-3 py-2.5 text-[#713F12]">
+            <div className="flex flex-col gap-0.5 rounded-xl bg-warn-soft px-3 py-2.5 text-warn-ink">
               <p className="text-[13.5px] font-bold">Sisa piutang {rp(sisa)}</p>
               <p className="text-[12.5px]">Jatuh tempo kunjungan berikutnya · {hariPendek(tempo)}</p>
             </div>
@@ -91,7 +91,7 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
             <button type="button" role="switch" aria-checked={isiUlang} aria-label="Isi ulang sesuai yang laku" onClick={() => setIsiUlang(!isiUlang)}
               className="flex h-11 w-14 flex-none items-center justify-center border-0 bg-transparent p-0">
               <span className={`box-border flex h-[30px] w-[52px] items-center rounded-full p-[3px] ${isiUlang ? 'justify-end bg-accent' : 'justify-start bg-edge'}`}>
-                <span className="size-6 rounded-full bg-white shadow" />
+                <span className="size-6 rounded-full bg-card shadow" />
               </span>
             </button>
           </div>
@@ -100,7 +100,7 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
             <p className="text-[14px] font-extrabold">{h.stokSesudahQty} pcs · {rp(h.stokSesudahNilai)}</p>
           </div>
         </section>
-        {galat && <p className="rounded-xl bg-[#FEE2E2] p-3 text-[13px] font-semibold text-[#991B1B]">{galat}</p>}
+        {galat && <p className="rounded-xl bg-bad-soft p-3 text-[13px] font-semibold text-bad-ink">{galat}</p>}
       </div>
       <Footer>
         <TombolUtama disabled={proses} onClick={() => void simpan()}><span>Simpan & buat nota</span><Icon n="check" w={2.2} /></TombolUtama>

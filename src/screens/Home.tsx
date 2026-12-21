@@ -53,8 +53,8 @@ export default function Home() {
           </div>
           <div aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-accent-soft text-[16px] font-extrabold text-accent">{(s.nama || 'I')[0].toUpperCase()}</div>
         </div>
-        <button type="button" onClick={() => nav.tab('akun')} className={`inline-flex items-center gap-1.5 self-start rounded-full border bg-card px-2.5 py-1.5 text-[12px] font-semibold text-sub ${s.lastBackup ? 'border-line' : 'border-[#FDE68A]'}`}>
-          <span className={s.lastBackup ? 'text-[#15803D]' : 'text-[#B45309]'}><Icon n="cloud" /></span>
+        <button type="button" onClick={() => nav.tab('akun')} className={`inline-flex items-center gap-1.5 self-start rounded-full border bg-card px-2.5 py-1.5 text-[12px] font-semibold text-sub ${s.lastBackup ? 'border-line' : 'border-warn-line'}`}>
+          <span className={s.lastBackup ? 'text-ok-ink' : 'text-warn-ink'}><Icon n="cloud" /></span>
           <span>{cadangan}</span>
         </button>
       </header>
@@ -71,16 +71,16 @@ export default function Home() {
               <p className="text-[13px] font-semibold">Perkiraan tagihan hari ini · {hari.length} toko</p>
               <p className="text-[30px] font-extrabold tracking-[-0.02em]">{rp(tagihanHari)}</p>
             </div>
-            <button type="button" onClick={() => nav.tab('peta', undefined)} className="inline-flex h-11 items-center gap-2 self-start rounded-xl border-0 bg-white px-4 text-[14px] font-bold text-accent">
+            <button type="button" onClick={() => nav.tab('peta', undefined)} className="inline-flex h-11 items-center gap-2 self-start rounded-xl border-0 bg-card px-4 text-[14px] font-bold text-accent">
               <Icon n="map" /> <span>Lihat rute di peta</span>
             </button>
           </section>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5 rounded-2xl border border-line bg-card p-3.5">
-              <div className="flex size-8 items-center justify-center rounded-[10px] bg-[#FEE2E2] text-[#B91C1C]"><Icon n="alert" w={2.2} /></div>
+              <div className="flex size-8 items-center justify-center rounded-[10px] bg-bad-soft text-bad-ink"><Icon n="alert" w={2.2} /></div>
               <p className="text-[12.5px] font-semibold text-sub">Lewat jatuh tempo</p>
-              <p className="text-[17px] font-extrabold text-[#B91C1C]">{rp(lewatNilai)}</p>
+              <p className="text-[17px] font-extrabold text-bad-ink">{rp(lewatNilai)}</p>
               <p className="text-[12px] text-mute">di {lewat} toko</p>
             </div>
             <div className="flex flex-col gap-1.5 rounded-2xl border border-line bg-card p-3.5">
@@ -99,7 +99,7 @@ export default function Home() {
             {hari.length === 0 ? (
               <div className="rounded-2xl border border-line bg-card p-4 text-[13.5px] text-sub">
                 Tidak ada toko yang jatuh jadwal hari ini. Semua toko ada di tab Peta atau Toko.
-                {nProduk === 0 && <span className="mt-2 block font-semibold text-[#92400E]">Daftar produk masih kosong. Isi dulu di menu Akun.</span>}
+                {nProduk === 0 && <span className="mt-2 block font-semibold text-warn-ink">Daftar produk masih kosong. Isi dulu di menu Akun.</span>}
               </div>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-line bg-card">

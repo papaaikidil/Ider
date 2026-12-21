@@ -5,6 +5,7 @@ import { db, type Toko } from '../lib/db';
 import { nomorWa, rp, hariPendek } from '../lib/format';
 import { labelStatus, statusToko, telatHari, WARNA, type Status } from '../lib/status';
 import { useSettings } from '../lib/settings';
+import { tileAktif } from '../lib/peta';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { Icon, Pill, TombolUtama, useBlobUrl } from '../components/ui';
@@ -33,6 +34,7 @@ type Filter = 'hari' | 'lewat' | 'semua';
 export default function Peta({ pilih }: { pilih?: number }) {
   const nav = useNav();
   const s = useSettings();
+  const tl = tileAktif(s);
   const { pos } = usePosisi();
   const semua = useLiveQuery(() => db.toko.toArray(), []);
   const [filter, setFilter] = useState<Filter>('hari');
@@ -66,8 +68,8 @@ export default function Peta({ pilih }: { pilih?: number }) {
 
   useEffect(() => {
     tile.current?.remove(); tile.current = null;
-    if (map.current && s.tileUrl) tile.current = L.tileLayer(s.tileUrl, { maxZoom: 19, attribution: s.tileAttribution }).addTo(map.current);
-  }, [s.tileUrl, s.tileAttribution]);
+    if (map.current && tl) tile.current = L.tileLayer(tl.url, { maxZoom: 19, attribution: tl.attr }).addTo(map.current);
+  }, [tl?.url, tl?.attr]);
 
   useEffect(() => {
     const g = lapis.current, m = map.current;
@@ -115,18 +117,18 @@ export default function Peta({ pilih }: { pilih?: number }) {
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari toko atau pemilik" placeholder="Cari toko atau pemilik" className="min-w-0 flex-1 border-0 bg-transparent text-[15px] outline-none" />
         </label>
         <div className="pointer-events-auto flex gap-2">{chip('hari', 'Hari ini')}{chip('lewat', 'Lewat tempo')}{chip('semua', 'Semua')}</div>
-        <div className="pointer-events-auto flex items-center gap-3 self-start rounded-full bg-white/95 px-3 py-[7px] text-[11.5px] font-semibold text-[#334155]">
+        <div className="pointer-events-auto flex items-center gap-3 self-start rounded-full bg-card/95 px-3 py-[7px] text-[11.5px] font-semibold text-sub">
           {([['lancar', 'Lancar'], ['perhatian', 'Perhatian'], ['bermasalah', 'Bermasalah'], ['prospek', 'Prospek']] as const).map(([k, l]) => (
             <span key={k} className="inline-flex items-center gap-[5px]"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: WARNA[k] }} />{l}</span>
           ))}
         </div>
-        {!s.tileUrl && !toko && (
-          <button type="button" onClick={() => nav.tab('akun')} className="pointer-events-auto self-start rounded-xl bg-[#FEF9C3] px-3 py-2 text-left text-[12px] font-semibold text-[#713F12]">Peta dasar belum diatur. Ketuk untuk mengisi di Akun.</button>
+        {!tl && !toko && (
+          <button type="button" onClick={() => nav.tab('akun')} className="pointer-events-auto self-start rounded-xl bg-warn-soft px-3 py-2 text-left text-[12px] font-semibold text-warn-ink">Peta dasar belum diatur. Ketuk untuk mengisi di Akun.</button>
         )}
       </div>
 
       {!toko && (
-        <button type="button" onClick={() => nav.buka({ n: 'tokoBaru' })} className="absolute bottom-5 right-4 z-[500] flex h-12 items-center gap-2 rounded-full border-0 bg-ink px-4 text-[14px] font-bold text-white shadow-[0_4px_12px_rgba(15,23,42,0.3)]">
+        <button type="button" onClick={() => nav.buka({ n: 'tokoBaru' })} className="absolute bottom-5 right-4 z-[500] flex h-12 items-center gap-2 rounded-full border-0 bg-ink px-4 text-[14px] font-bold text-on-ink shadow-[0_4px_12px_rgba(15,23,42,0.3)]">
           <Icon n="camera" s={20} /> Toko baru
         </button>
       )}

@@ -89,7 +89,7 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <p className="text-[12.5px] font-semibold text-sub">Ditemukan di toko</p>
                   {r.over ? (
-                    <p className="text-[13px] font-bold text-[#B91C1C]">Lebih dari titipan, cek ulang</p>
+                    <p className="text-[13px] font-bold text-bad-ink">Lebih dari titipan, cek ulang</p>
                   ) : (
                     <>
                       <p className="text-[14px] font-bold">Laku {r.laku} × {rp(b.harga)}</p>
@@ -103,7 +103,7 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
               {tampilRusak ? (
                 <div className="flex items-center justify-between gap-3 border-t border-dashed border-line pt-2.5">
                   <div className="flex flex-col gap-0.5">
-                    <p className="text-[12.5px] font-bold text-[#92400E]">Rusak / kedaluwarsa</p>
+                    <p className="text-[12.5px] font-bold text-warn-ink">Rusak / kedaluwarsa</p>
                     <p className="text-[12px] text-mute">Ditarik, tidak ditagih</p>
                   </div>
                   <Stepper warna="rusak" label={`jumlah rusak ${b.nama}`} nilai={b.rusak} maks={b.ditemukan} onUbah={(n) => patch(i, { rusak: n })} />
