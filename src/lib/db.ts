@@ -93,6 +93,27 @@ class IderDB extends Dexie {
 
 export const db = new IderDB();
 
+/*
+ * Pembaruan versi database. Kalau Ider versi lama masih terbuka di tab lain (sering dibekukan Android
+ * di latar belakang), tab lama itu menahan database dan versi baru menunggu terus. Tab lama kami
+ * minta menutup koneksi dan memuat ulang; kalau tetap tertahan, layar memberi tahu pengguna.
+ */
+type StatusDb = 'buka' | 'tertahan' | 'galat';
+let statusDb: StatusDb = 'buka';
+let galatDb = '';
+const subsDb = new Set<() => void>();
+const setStatusDb = (s: StatusDb, g = '') => { statusDb = s; galatDb = g; subsDb.forEach((f) => f()); };
+export const pantauDb = (f: () => void) => { subsDb.add(f); return () => subsDb.delete(f); };
+export const bacaStatusDb = () => statusDb;
+export const bacaGalatDb = () => galatDb;
+db.on('blocked', () => setStatusDb('tertahan'));
+db.on('versionchange', () => {
+  db.close();
+  setTimeout(() => location.reload(), 200);
+  return false;
+});
+db.open().then(() => { if (statusDb !== 'buka') setStatusDb('buka'); }, (e: unknown) => setStatusDb('galat', e instanceof Error ? e.message : String(e)));
+
 /* Penanda data berubah, dipakai cadangan otomatis. Dexie hook berjalan di dalam transaksi, jadi cukup pasang penanda. */
 const pendengarUbah = new Set<() => void>();
 export const saatDataBerubah = (f: () => void) => { pendengarUbah.add(f); return () => pendengarUbah.delete(f); };

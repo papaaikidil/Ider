@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { App as Capp } from '@capacitor/app';
 import { NavCtx, type Layar, type Nav, type Tab } from './lib/nav';
 import { PosisiProvider } from './lib/posisi';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from './lib/db';
+import { bacaGalatDb, bacaStatusDb, db, pantauDb } from './lib/db';
 import { useSettings } from './lib/settings';
 import Sambutan from './screens/Sambutan';
 import { mulaiDrive } from './lib/drive';
@@ -25,6 +25,9 @@ const isTab = (l: Layar): l is Extract<Layar, { n: Tab }> => (TABS as string[]).
 export default function App() {
   const s = useSettings();
   const nToko = useLiveQuery(() => db.toko.count(), []);
+  const statusDb = useSyncExternalStore(pantauDb, bacaStatusDb);
+  const [lama, setLama] = useState(false); // memuat lebih dari 6 detik
+  useEffect(() => { const x = setTimeout(() => setLama(true), 6000); return () => clearTimeout(x); }, []);
   const [tumpuk, setTumpuk] = useState<Layar[]>([{ n: 'home' }]);
   const layar = tumpuk[tumpuk.length - 1];
 
@@ -89,6 +92,7 @@ export default function App() {
   const scroll = isTab(layar) && layar.n !== 'peta';
 
   if (nToko === undefined) {
+    if (statusDb !== 'buka' || lama) return <Tertahan galat={statusDb === 'galat' ? bacaGalatDb() : ''} />;
     return <div role="status" aria-label="Memuat" className="flex h-dvh items-center justify-center bg-surface"><div className="size-9 animate-spin rounded-full border-4 border-line border-t-accent" /></div>;
   }
   if (!s.sudahSambut && nToko === 0) return <PosisiProvider><Sambutan /></PosisiProvider>;
@@ -106,3 +110,25 @@ export default function App() {
   );
 }
 
+/** Database tertahan oleh Ider versi lama di tab lain, atau gagal dibuka. Data tidak hilang. */
+function Tertahan({ galat }: { galat: string }) {
+  return (
+    <div className="mx-auto flex h-dvh max-w-[480px] flex-col justify-center gap-3 bg-surface px-7 text-ink">
+      <p className="text-[19px] font-extrabold">{galat ? 'Data tidak bisa dibuka' : 'Ider sedang diperbarui'}</p>
+      {galat ? (
+        <p className="text-[14px] leading-relaxed text-sub">Muat ulang aplikasi. Kalau terulang, kirim pesan ini ke pembuat aplikasi: <span className="break-words text-bad-ink">{galat}</span></p>
+      ) : (
+        <>
+          <p className="text-[14px] leading-relaxed text-sub">Ider versi lama masih terbuka di tab atau jendela lain dan menahan data. Datamu aman.</p>
+          <ol className="list-decimal pl-5 text-[14px] leading-relaxed text-sub">
+            <li>Tutup semua tab Ider di Chrome (ketuk tombol tab, lalu tutup tab Ider).</li>
+            <li>Kalau Ider dipasang di layar utama, tutup juga jendelanya dari daftar aplikasi terbaru.</li>
+            <li>Ketuk Muat ulang di bawah.</li>
+          </ol>
+          <p className="text-[12.5px] text-mute">Kalau masih begini, tutup Chrome sepenuhnya dari daftar aplikasi terbaru, lalu buka Ider lagi.</p>
+        </>
+      )}
+      <button type="button" onClick={() => location.reload()} className="mt-2 h-12 rounded-[14px] border-0 bg-accent text-[15px] font-bold text-white">Muat ulang</button>
+    </div>
+  );
+}
