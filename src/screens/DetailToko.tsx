@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../lib/db';
+import { hariPendek, jam, nomorWa, rp } from '../lib/format';
+import { labelStatus } from '../lib/status';
+import { useNav } from '../lib/nav';
+import { Field, HeaderBack, Icon, inputCls, Kartu, Pill, TombolKedua, TombolUtama, useBlobUrl } from '../components/ui';
+import { DaftarRekaman, Perekam } from '../components/Rekaman';
+
+export default function DetailToko({ tokoId }: { tokoId: number }) {
+  const nav = useNav();
+  const t = useLiveQuery(() => db.toko.get(tokoId), [tokoId]);
+  const riwayat = useLiveQuery(() => db.kunjungan.where('tokoId').equals(tokoId).reverse().sortBy('waktu'), [tokoId]);
+  const foto = useBlobUrl(t?.foto);
+  const [ubah, setUbah] = useState(false);
+  const [f, setF] = useState({ nama: '', pemilik: '', hp: '', alamat: '', siklus: '' });
+  if (!t) return null;
+
+  const st = labelStatus(t);
+  const bulan = new Date(); bulan.setDate(1); bulan.setHours(0, 0, 0, 0);
+  const bulanIni = (riwayat ?? []).filter((k) => k.waktu >= bulan.getTime()).reduce((a, k) => a + k.tagihan, 0);
+  const terakhir = riwayat?.[0];
+  const punyaStok = t.stokQty > 0 || (riwayat?.length ?? 0) > 0;
+
+  const mulaiUbah = () => { setF({ nama: t.nama, pemilik: t.pemilik, hp: t.hp, alamat: t.alamat, siklus: t.siklusHari ? String(t.siklusHari) : '' }); setUbah(true); };
+  const simpanUbah = async () => {
+    await db.toko.update(tokoId, { nama: f.nama.trim() || t.nama, pemilik: f.pemilik.trim(), hp: f.hp.trim(), alamat: f.alamat.trim(), siklusHari: parseInt(f.siklus, 10) > 0 ? parseInt(f.siklus, 10) : undefined });
+    setUbah(false);
+  };
+
+  const linkCls = 'flex h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-card text-[13.5px] font-bold text-ink no-underline';
+  return (
+    <div className="flex h-full flex-col">
+      <HeaderBack judul={t.nama} sub={[t.pemilik, t.alamat].filter(Boolean).join(' · ') || undefined} />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-6">
+        <div className="flex items-center gap-3">
+          <div className="size-[76px] flex-none overflow-hidden rounded-[14px] bg-line text-center text-[11px] font-semibold text-sub">
+            {foto ? <img src={foto} alt={`Foto depan ${t.nama}`} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center">Foto depan</span>}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <Pill bg={st.bg} fg={st.fg} className="!px-2 !py-[3px]">{st.teks}</Pill>
+            {!t.aktif && <Pill bg="#F1F5F9" fg="#475569">Nonaktif</Pill>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {[['Piutang', rp(t.piutang)], ['Barang di toko', rp(t.stokNilai)], ['Bulan ini', rp(bulanIni)]].map(([l, v]) => (
+            <div key={l} className="flex flex-col gap-[3px] rounded-xl bg-field p-2.5"><p className="text-[11.5px] font-semibold text-sub">{l}</p><p className="text-[14px] font-extrabold">{v}</p></div>
+          ))}
+        </div>
+        {terakhir && <p className="text-[12.5px] text-sub">Terakhir {hariPendek(terakhir.waktu)} · dibayar {rp(terakhir.dibayar)}</p>}
+
+        <div className="grid grid-cols-3 gap-2">
+          <a href={t.hp ? `tel:${t.hp}` : undefined} aria-disabled={!t.hp} className={`${linkCls} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="phone" /> Telepon</a>
+          <a href={t.hp ? `https://wa.me/${nomorWa(t.hp)}` : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!t.hp} className={`${linkCls} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="chat" /> WhatsApp</a>
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}&travelmode=driving`} target="_blank" rel="noopener noreferrer" className={linkCls}><Icon n="route" /> Rute</a>
+        </div>
+
+        {t.aktif && <TombolUtama tinggi={50} onClick={() => nav.buka({ n: 'kunjungan', tokoId })}><span>{punyaStok ? 'Mulai kunjungan' : 'Titip barang pertama'}</span><Icon n="next" w={2.2} /></TombolUtama>}
+
+        <Perekam tokoId={tokoId} namaToko={t.nama} />
+        <DaftarRekaman tokoId={tokoId} namaToko={t.nama} />
+
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[15px] font-bold">Riwayat kunjungan</h2>
+          {!riwayat?.length ? <p className="text-[13px] text-sub">Belum ada kunjungan.</p> : (
+            <div className="overflow-hidden rounded-2xl border border-line bg-card">
+              {riwayat.map((k, i) => (
+                <button key={k.id} type="button" onClick={() => nav.buka({ n: 'nota', kunjunganId: k.id! })} className={`flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-3 text-left ${i ? 'border-t border-line2' : ''}`}>
+                  <div className="min-w-0"><p className="text-[14px] font-bold">{hariPendek(k.waktu)} · {jam(k.waktu)}</p><p className="truncate text-[12.5px] text-mute">{k.titipanAwal ? 'Titipan pertama' : `Tagihan ${rp(k.tagihan)} · dibayar ${rp(k.dibayar)}`}</p></div>
+                  <span className="text-[12.5px] font-bold text-accent">Nota</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {ubah ? (
+          <Kartu className="flex flex-col gap-3">
+            <Field label="Nama toko"><input className={inputCls} value={f.nama} onChange={(e) => setF({ ...f, nama: e.target.value })} /></Field>
+            <Field label="Nama pemilik"><input className={inputCls} value={f.pemilik} onChange={(e) => setF({ ...f, pemilik: e.target.value })} /></Field>
+            <Field label="No. HP / WA"><input type="tel" className={inputCls} value={f.hp} onChange={(e) => setF({ ...f, hp: e.target.value })} /></Field>
+            <Field label="Alamat"><input className={inputCls} value={f.alamat} onChange={(e) => setF({ ...f, alamat: e.target.value })} /></Field>
+            <Field label="Jarak kunjungan (hari), kosong = ikut pengaturan"><input inputMode="numeric" className={inputCls} value={f.siklus} onChange={(e) => setF({ ...f, siklus: e.target.value.replace(/\D/g, '') })} /></Field>
+            <div className="grid grid-cols-2 gap-2"><TombolKedua onClick={() => setUbah(false)}>Batal</TombolKedua><TombolUtama tinggi={48} onClick={() => void simpanUbah()}>Simpan</TombolUtama></div>
+          </Kartu>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <TombolKedua onClick={mulaiUbah}>Ubah data</TombolKedua>
+            <TombolKedua onClick={() => void db.toko.update(tokoId, { aktif: !t.aktif })}>{t.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}</TombolKedua>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+/* Token desain Ider — sumber: Panduan gaya. Ubah di sini, jangan hardcode di komponen. */
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --color-accent: var(--accent);
+  --color-accent-soft: color-mix(in srgb, var(--accent) 12%, white);
+  --color-ink: #0F172A;
+  --color-sub: #475569;
+  --color-mute: #64748B;
+  --color-surface: #F4F6F8;
+  --color-card: #FFFFFF;
+  --color-line: #E2E8F0;
+  --color-line2: #EEF2F6;
+  --color-edge: #CBD5E1;
+  --color-field: #F8FAFC;
+  --color-ok: #16A34A;
+  --color-warn: #EAB308;
+  --color-bad: #DC2626;
+  --color-prospek: #94A3B8;
+}
+
+:root { --accent: #1D4ED8; }
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select { font-family: inherit; }
+button { cursor: pointer; }
+input::placeholder { color: #64748B; }
+.leaflet-container { font-family: var(--font-sans); background: #E8EEE4; }
+.leaflet-div-icon { background: transparent; border: 0; }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+.pt-safe { padding-top: env(safe-area-inset-top); }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ider</string>
+    <string name="title_activity_main">Ider</string>
+    <string name="package_name">id.ider.app</string>
+    <string name="custom_url_scheme">id.ider.app</string>
+</resources>
