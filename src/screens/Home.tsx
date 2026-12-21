@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, isiDataContoh, jadwalBerikut, type Toko } from '../lib/db';
-import { akhirHari, hariPanjang, hariPendek, jam, jarakMeter, km, rp, rpJt, sapaan } from '../lib/format';
+import { akhirHari, DAY, hariPanjang, hariPendek, jam, jarakMeter, km, rp, rpJt, sapaan } from '../lib/format';
+import { cadangkanKeDriveSekarang, driveBisa, useDrive } from '../lib/drive';
 import { labelStatus, statusToko, telatHari, WARNA } from '../lib/status';
 import { useSettings } from '../lib/settings';
 import { useNav } from '../lib/nav';
@@ -16,6 +17,7 @@ export function tokoJadwalHariIni(semua: Toko[], now = Date.now()): Toko[] {
 export default function Home() {
   const nav = useNav();
   const s = useSettings();
+  const drv = useDrive();
   const { pos } = usePosisi();
   const semua = useLiveQuery(() => db.toko.toArray(), []);
   const nProduk = useLiveQuery(async () => (await db.produk.toArray()).filter((p) => p.aktif).length, []);
@@ -41,7 +43,15 @@ export default function Home() {
   const perkiraan = (t: Toko) => t.piutang + Math.round(t.stokNilai * (t.lakuTerakhir ?? 0.5));
   const tampil = semuaBaris ? hari : hari.slice(0, 3);
   const tentu = (t: Toko) => (pos ? `${km(jarakMeter(pos, t))}` : '');
-  const cadangan = s.lastBackup ? `Cadangan terakhir · ${hariPendek(s.lastBackup)} ${jam(s.lastBackup)}` : 'Belum ada cadangan';
+  const waktuCad = (w: number) => `${hariPendek(w)} ${jam(w)}`;
+  const lamaCad = !s.lastBackup || now - s.lastBackup > 3 * DAY;
+  const viaDrive = s.driveTerhubung && driveBisa();
+  const cadangan = viaDrive
+    ? drv.sibuk ? 'Mencadangkan ke Drive…'
+      : drv.tertunda ? 'Cadangan Drive menunggu · ketuk'
+        : s.driveTerakhir ? `Tersimpan di Drive · ${waktuCad(s.driveTerakhir)}` : 'Drive terhubung'
+    : s.lastBackup ? `Cadangan terakhir · ${waktuCad(s.lastBackup)}` : 'Belum ada cadangan';
+  const cadAman = viaDrive ? !drv.tertunda : !lamaCad;
 
   return (
     <div className="flex flex-col gap-3.5 px-5 pb-6 pt-5">
@@ -53,8 +63,9 @@ export default function Home() {
           </div>
           <div aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-accent-soft text-[16px] font-extrabold text-accent">{(s.nama || 'I')[0].toUpperCase()}</div>
         </div>
-        <button type="button" onClick={() => nav.tab('akun')} className={`inline-flex items-center gap-1.5 self-start rounded-full border bg-card px-2.5 py-1.5 text-[12px] font-semibold text-sub ${s.lastBackup ? 'border-line' : 'border-warn-line'}`}>
-          <span className={s.lastBackup ? 'text-ok-ink' : 'text-warn-ink'}><Icon n="cloud" /></span>
+        <button type="button" onClick={() => { if (viaDrive && drv.tertunda && !drv.sibuk) void cadangkanKeDriveSekarang(); else nav.tab('akun'); }}
+          className={`inline-flex items-center gap-1.5 self-start rounded-full border bg-card px-2.5 py-1.5 text-[12px] font-semibold text-sub ${cadAman ? 'border-line' : 'border-warn-line'}`}>
+          <span className={cadAman ? 'text-ok-ink' : 'text-warn-ink'}><Icon n="cloud" /></span>
           <span>{cadangan}</span>
         </button>
       </header>

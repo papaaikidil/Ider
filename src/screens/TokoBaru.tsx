@@ -6,6 +6,7 @@ import { useNav } from '../lib/nav';
 import { ambilFoto, ambilPosisi, type Posisi } from '../lib/perangkat';
 import { useSettings } from '../lib/settings';
 import { tileAktif } from '../lib/peta';
+import { segarkanTokenDrive } from '../lib/drive';
 import { Field, Footer, HeaderBack, Icon, inputCls, TombolUtama, useBlobUrl } from '../components/ui';
 
 function MiniPeta({ pos, onGeser }: { pos: Posisi; onGeser: (p: Posisi) => void }) {
@@ -59,7 +60,7 @@ export default function TokoBaru() {
   return (
     <div className="flex h-full flex-col">
       <HeaderBack judul="Foto toko baru" sub="Lokasi diambil otomatis saat memotret" />
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto *:shrink-0 px-4 pb-4">
         <div className="relative aspect-video w-full flex-none overflow-hidden rounded-2xl bg-edge">
           {url ? <img src={url} alt="Foto depan toko" className="size-full object-cover" /> : (
             <button type="button" onClick={() => void potret()} disabled={sibuk} className="flex size-full flex-col items-center justify-center gap-2 border-0 bg-transparent text-[13px] font-semibold text-sub">
@@ -96,6 +97,7 @@ export default function TokoBaru() {
       <Footer>
         <TombolUtama disabled={!bisaSimpan} onClick={async () => {
           if (!foto || !pos) return;
+          segarkanTokenDrive();
           const id = await tambahToko({ nama: nama.trim(), pemilik: pemilik.trim(), hp: hp.trim(), alamat: alamat.trim(), lat: pos.lat, lng: pos.lng, akurasi: pos.akurasi, foto });
           nav.ganti({ n: 'detailToko', tokoId: id });
         }}><Icon n="plus" w={2.2} /><span>Simpan toko ke peta</span></TombolUtama>

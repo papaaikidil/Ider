@@ -6,6 +6,7 @@ import { hariPendek, jam } from '../lib/format';
 import { bagikanBerkas } from '../lib/perangkat';
 import { berhentiRekam, batalRekam, durasiMs, format, hapusGalat, jedaRekam, lanjutRekam, mulaiRekam, useRekam } from '../lib/rekamStatus';
 import { Icon, Kartu, useBlobUrl } from './ui';
+import { useSettings } from '../lib/settings';
 
 function useDetik() {
   const [n, setN] = useState(Date.now());
@@ -79,6 +80,18 @@ export function Perekam({ tokoId, namaToko }: { tokoId: number; namaToko: string
   );
 }
 
+/** Perekam dalam keadaan terlipat: rekam percakapan sekarang pilihan, jalur utama adalah catatan dikte. */
+export function PerekamLipat({ tokoId, namaToko }: { tokoId: number; namaToko: string }) {
+  const r = useRekam();
+  const [buka, setBuka] = useState(false);
+  if (buka || (r.status !== 'idle' && r.tokoId === tokoId)) return <Perekam tokoId={tokoId} namaToko={namaToko} />;
+  return (
+    <button type="button" onClick={() => setBuka(true)} className="flex h-11 items-center gap-2 self-start rounded-full border border-line bg-card px-3.5 text-[13px] font-bold text-sub">
+      <Icon n="mic" s={17} /> Rekam percakapan dengan pemilik (opsional)
+    </button>
+  );
+}
+
 /** Pita merah di atas layar selama merekam, supaya sales tidak lupa mematikan. */
 export function PitaRekam({ bukaToko }: { bukaToko: (id: number) => void }) {
   const r = useRekam();
@@ -95,7 +108,10 @@ export function PitaRekam({ bukaToko }: { bukaToko: (id: number) => void }) {
   );
 }
 
-function KartuRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
+function KartuRekaman({ r: asal, namaToko }: { r: Rekaman; namaToko: string }) {
+  const { aiUrl } = useSettings();
+  // Tanpa server AI, rekaman bukan gagal: memang belum diproses.
+  const r: Rekaman = asal.status === 'gagal' && !aiUrl ? { ...asal, status: 'baru' } : asal;
   const url = useBlobUrl(r.audio);
   const [buka, setBuka] = useState(false);
   const [salin, setSalin] = useState('');
@@ -131,8 +147,9 @@ function KartuRekaman({ r, namaToko }: { r: Rekaman; namaToko: string }) {
         </>
       )}
       {r.status === 'gagal' && <p className="text-[12.5px] text-bad-ink">{r.galat}</p>}
+      {r.status === 'baru' && !aiUrl && <p className="text-[12.5px] text-sub">Rekaman tersimpan. Untuk dijadikan teks dan ringkasan, isi server AI di Akun. Bisa diproses kapan saja.</p>}
       <div className="flex gap-2">
-        {(r.status === 'baru' || r.status === 'gagal') && (
+        {aiUrl && (r.status === 'baru' || r.status === 'gagal') && (
           <button type="button" onClick={() => void prosesRekaman(r.id!, namaToko)} className="h-10 flex-1 rounded-lg border-0 bg-accent text-[13px] font-bold text-white">
             {r.status === 'gagal' ? 'Coba lagi' : 'Buat transkrip & ringkasan'}
           </button>

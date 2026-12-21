@@ -6,10 +6,7 @@ export async function prosesRekaman(id: number, namaToko: string): Promise<void>
   const { aiUrl, aiToken } = getSettings();
   const r = await db.rekaman.get(id);
   if (!r) return;
-  if (!aiUrl) {
-    await db.rekaman.update(id, { status: 'gagal', galat: 'Alamat server AI belum diisi (Akun → Transkrip & ringkasan).' });
-    return;
-  }
+  if (!aiUrl) return; // tetap 'baru': bisa diproses setelah server AI diisi
   await db.rekaman.update(id, { status: 'proses', galat: undefined });
   try {
     const res = await fetch(aiUrl.replace(/\/$/, '') + '/proses', {

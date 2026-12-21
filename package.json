@@ -11,6 +11,7 @@
     "sync": "npm run build && cap sync android"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^7.0.1",
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
     "@capacitor/camera": "^8.2.8",

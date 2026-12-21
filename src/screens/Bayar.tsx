@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, simpanKunjungan } from '../lib/db';
-import { hitungBayar, hitungKunjungan, type ItemHitung, type ModeBayar } from '../lib/hitung';
+import { hitungBayar, hitungItem, hitungKunjungan, type ItemHitung, type ModeBayar } from '../lib/hitung';
 import { hariPendek, rp, DAY } from '../lib/format';
 import { useNav } from '../lib/nav';
 import { getSettings } from '../lib/settings';
-import { Footer, HeaderBack, Icon, Langkah, TombolUtama } from '../components/ui';
+import { Footer, HeaderBack, Icon, Kartu, Langkah, Stepper, TombolUtama } from '../components/ui';
+import { KolomCatatan } from '../components/Catatan';
+import { segarkanTokenDrive } from '../lib/drive';
 
 export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHitung[] }) {
   const nav = useNav();
@@ -13,20 +15,29 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
   const [mode, setMode] = useState<ModeBayar>('lunas');
   const [sebagian, setSebagian] = useState(0);
   const [metode, setMetode] = useState<'tunai' | 'transfer'>('tunai');
-  const [isiUlang, setIsiUlang] = useState(true);
+  const [isiUlang, setIsiUlang] = useState(true); // true = isi ulang sesuai yang laku; false = atur sendiri
+  const [titip, setTitip] = useState<Record<number, number>>({});
+  const [catatan, setCatatan] = useState('');
   const [proses, setProses] = useState(false);
   const [galat, setGalat] = useState('');
-  if (!toko) return null;
+  const produk = useLiveQuery(() => db.produk.toArray(), []);
+  if (!toko || !produk) return null;
 
-  const h = hitungKunjungan(items, isiUlang);
+  // Mode atur sendiri: semua produk di toko + produk aktif lain yang bisa mulai dititip.
+  const lain: ItemHitung[] = produk
+    .filter((p) => p.aktif && !items.some((i) => i.produkId === p.id))
+    .map((p) => ({ produkId: p.id!, nama: p.nama, harga: p.harga, lalu: 0, ditemukan: 0, rusak: 0 }));
+  const semua: ItemHitung[] = isiUlang ? items : [...items, ...lain].map((i) => ({ ...i, titip: titip[i.produkId] ?? (i.lalu > 0 ? hitungItem(i).laku : 0) }));
+  const h = hitungKunjungan(semua, isiUlang);
   const total = toko.piutang + h.tagihan;
   const { dibayar, sisa } = hitungBayar(total, mode, sebagian);
   const tempo = Date.now() + (toko.siklusHari ?? getSettings().siklus) * DAY;
 
   const simpan = async () => {
+    segarkanTokenDrive(); // harus sebelum await: jendela Google hanya boleh dibuka dari ketukan
     setProses(true); setGalat('');
     try {
-      const id = await simpanKunjungan({ tokoId, items, isiUlang, mode, sebagian, metode });
+      const id = await simpanKunjungan({ tokoId, items: semua, isiUlang, mode, sebagian, metode, catatan });
       nav.ganti({ n: 'nota', kunjunganId: id });
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan');
@@ -39,7 +50,7 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
     <div className="flex h-full flex-col">
       <HeaderBack judul="Bayar & titip ulang" sub={`${toko.nama}${toko.pemilik ? ' · ' + toko.pemilik : ''}`} />
       <Langkah aktif={2} />
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto *:shrink-0 px-4 pb-4">
         <section className="flex flex-col gap-1.5 rounded-2xl border border-line bg-card p-4">
           <p className="text-[13px] font-semibold text-sub">Total yang bisa ditagih</p>
           <p className="text-[28px] font-extrabold tracking-[-0.02em]">{rp(total)}</p>
@@ -83,23 +94,38 @@ export default function Bayar({ tokoId, items }: { tokoId: number; items: ItemHi
 
         <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card p-4">
           <h2 className="text-[15px] font-bold">Titip ulang</h2>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <p className="text-[14px] font-bold">Isi ulang sesuai yang laku</p>
-              <p className="text-[12.5px] text-sub">{h.totalLaku} pcs · {rp(h.tagihan)}</p>
-            </div>
-            <button type="button" role="switch" aria-checked={isiUlang} aria-label="Isi ulang sesuai yang laku" onClick={() => setIsiUlang(!isiUlang)}
-              className="flex h-11 w-14 flex-none items-center justify-center border-0 bg-transparent p-0">
-              <span className={`box-border flex h-[30px] w-[52px] items-center rounded-full p-[3px] ${isiUlang ? 'justify-end bg-accent' : 'justify-start bg-edge'}`}>
-                <span className="size-6 rounded-full bg-card shadow" />
-              </span>
-            </button>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Cara titip ulang">
+            {([[true, 'Sesuai yang laku'], [false, 'Atur sendiri']] as const).map(([k, l]) => (
+              <button key={l} type="button" role="radio" aria-checked={isiUlang === k} onClick={() => setIsiUlang(k)}
+                className={`h-11 rounded-xl text-[13.5px] font-bold ${isiUlang === k ? 'border-2 border-accent bg-accent-soft text-accent' : 'border border-edge bg-card text-ink'}`}>{l}</button>
+            ))}
           </div>
+          {isiUlang ? (
+            <p className="text-[13px] text-sub">Isi lagi sebanyak yang laku: <b className="text-ink">{h.titipBaruQty} pcs · {rp(h.titipBaruNilai)}</b></p>
+          ) : (
+            <div className="flex flex-col">
+              <div className="flex items-center justify-between pb-1">
+                <p className="text-[12.5px] text-sub">Jumlah titip baru per produk</p>
+                <button type="button" onClick={() => setTitip(Object.fromEntries(semua.map((i) => [i.produkId, 0])))} className="h-9 border-0 bg-transparent p-0 text-[12.5px] font-bold text-accent">Nolkan semua</button>
+              </div>
+              {semua.map((i, k) => (
+                <div key={i.produkId} className={`flex items-center justify-between gap-3 py-2 ${k ? 'border-t border-line2' : ''}`}>
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-bold">{i.nama}</p>
+                    <p className="text-[12px] text-sub">{i.lalu > 0 ? `Sisa di toko ${hitungItem(i).sisaBaik} · laku ${hitungItem(i).laku}` : 'Belum ada di toko ini'}</p>
+                  </div>
+                  <Stepper label={`titip baru ${i.nama}`} nilai={i.titip ?? 0} onUbah={(n) => setTitip({ ...titip, [i.produkId]: n })} />
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex items-baseline justify-between border-t border-line2 pt-2.5">
             <p className="text-[12.5px] text-sub">Barang di toko setelah ini</p>
             <p className="text-[14px] font-extrabold">{h.stokSesudahQty} pcs · {rp(h.stokSesudahNilai)}</p>
           </div>
         </section>
+
+        <Kartu><KolomCatatan nilai={catatan} onUbah={setCatatan} /></Kartu>
         {galat && <p className="rounded-xl bg-bad-soft p-3 text-[13px] font-semibold text-bad-ink">{galat}</p>}
       </div>
       <Footer>

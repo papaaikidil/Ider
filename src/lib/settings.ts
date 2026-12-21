@@ -14,7 +14,12 @@ export interface Settings {
   sudahSambut: boolean; // layar sambutan sudah dilewati
   aiUrl: string; // alamat Worker Cloudflare untuk transkrip & ringkasan
   aiToken: string;
-  lastBackup?: number;
+  lastBackup?: number; // cadangan terakhir (manual atau Drive)
+  driveClientId: string; // OAuth Client ID Google (jenis Web application)
+  driveTerhubung: boolean;
+  driveEmail: string;
+  driveFolderId?: string;
+  driveTerakhir?: number;
 }
 
 export const AKSEN = ['#1D4ED8', '#0F766E', '#7C3AED', '#C2410C'];
@@ -27,13 +32,18 @@ const DEFAULTS: Settings = {
   petaKunci: '', tema: 'sistem', sudahSambut: false,
   aiUrl: (import.meta.env.VITE_AI_URL as string | undefined) ?? '',
   aiToken: '',
+  driveClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '',
+  driveTerhubung: false, driveEmail: '',
 };
 const KEY = 'ider.settings';
 const subs = new Set<() => void>();
 
 function baca(): Settings {
   try {
-    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) };
+    const simpan = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
+    const s = { ...DEFAULTS, ...simpan };
+    if (!s.driveClientId) s.driveClientId = DEFAULTS.driveClientId; // isian kosong ikut nilai bawaan dari build
+    return s;
   } catch {
     return { ...DEFAULTS };
   }

@@ -1,0 +1,302 @@
+import { useSyncExternalStore } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { ekspor, impor, saatDataBerubah } from './db';
+import { getSettings, setSettings } from './settings';
+
+/*
+ * Cadangan otomatis ke Google Drive milik sales sendiri (versi web).
+ * - Izin "drive.file": aplikasi hanya bisa melihat berkas yang ia buat sendiri, bukan isi Drive lainnya.
+ * - Satu berkas per hari di folder "Ider cadangan"; 14 berkas terakhir disimpan.
+ * - Token Google berlaku ±1 jam. Selama token berlaku, setiap perubahan data diunggah diam-diam.
+ *   Setelah habis, token diperbarui saat sales menekan tombol simpan (jendela Google muncul sekejap),
+ *   atau lewat tombol di Beranda/Akun. Browser tidak mengizinkan jendela Google dibuka tanpa ketukan.
+ * - Di APK (WebView) Google melarang masuk akun, jadi fitur ini hanya untuk versi web.
+ */
+
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const NAMA_FOLDER = 'Ider cadangan';
+const AWALAN = 'ider-cadangan-';
+const SIMPAN_BERKAS = 14;
+const KUNCI_TOKEN = 'ider.driveToken';
+const KUNCI_TERTUNDA = 'ider.driveTertunda';
+const API = 'https://www.googleapis.com';
+
+export const driveBisa = () => !Capacitor.isNativePlatform();
+
+/* ---------- Status untuk tampilan ---------- */
+interface S { siap: boolean; sibuk: boolean; pesan: string; tertunda: boolean }
+let s: S = { siap: false, sibuk: false, pesan: '', tertunda: localStorage.getItem(KUNCI_TERTUNDA) === '1' };
+const subs = new Set<() => void>();
+const set = (p: Partial<S>) => { s = { ...s, ...p }; subs.forEach((f) => f()); };
+export const useDrive = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => s);
+const tandaiTertunda = (v: boolean) => { localStorage.setItem(KUNCI_TERTUNDA, v ? '1' : '0'); set({ tertunda: v }); };
+
+/* ---------- Google Identity Services ---------- */
+interface RespToken { access_token?: string; expires_in?: number; error?: string; error_description?: string }
+interface KlienToken { requestAccessToken(o?: { prompt?: string; hint?: string }): void }
+interface Gis {
+  accounts: { oauth2: {
+    initTokenClient(c: { client_id: string; scope: string; callback: (r: RespToken) => void; error_callback?: (e: { type: string }) => void }): KlienToken;
+    revoke(t: string, cb?: () => void): void;
+  } };
+}
+const gis = () => (window as unknown as { google?: Gis }).google;
+
+let muat: Promise<void> | null = null;
+let klien: { id: string; k: KlienToken } | null = null;
+let menunggu: { res: (t: string) => void; rej: (e: Error) => void }[] = [];
+
+function muatSkrip(): Promise<void> {
+  if (gis()?.accounts?.oauth2) return Promise.resolve();
+  muat ??= new Promise<void>((res, rej) => {
+    const el = document.createElement('script');
+    el.src = 'https://accounts.google.com/gsi/client';
+    el.async = true;
+    el.onload = () => res();
+    el.onerror = () => { muat = null; rej(new Error('Tidak bisa memuat layanan Google. Periksa internet.')); };
+    document.head.appendChild(el);
+  });
+  return muat;
+}
+
+/** Siapkan Google lebih awal, supaya permintaan token bisa langsung saat tombol diketuk. */
+export async function siapkanDrive(): Promise<void> {
+  const id = getSettings().driveClientId.trim();
+  if (!driveBisa() || !id) return;
+  try {
+    await muatSkrip();
+    if (klien?.id !== id) {
+      klien = {
+        id,
+        k: gis()!.accounts.oauth2.initTokenClient({
+          client_id: id,
+          scope: SCOPE,
+          callback: (r) => {
+            const w = menunggu; menunggu = [];
+            if (r.error || !r.access_token) { w.forEach((x) => x.rej(new Error(pesanGoogle(r.error ?? '')))); return; }
+            localStorage.setItem(KUNCI_TOKEN, JSON.stringify({ t: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 }));
+            w.forEach((x) => x.res(r.access_token!));
+          },
+          error_callback: (e) => { const w = menunggu; menunggu = []; w.forEach((x) => x.rej(new Error(pesanGoogle(e.type)))); },
+        }),
+      };
+    }
+    set({ siap: true });
+  } catch (e) {
+    set({ siap: false, pesan: e instanceof Error ? e.message : 'Google tidak siap' });
+  }
+}
+
+function pesanGoogle(kode: string): string {
+  if (/popup_closed|access_denied/.test(kode)) return 'Masuk Google dibatalkan.';
+  if (/popup_failed/.test(kode)) return 'Jendela Google diblokir browser. Izinkan pop-up untuk situs ini.';
+  if (/origin|redirect|invalid_client|unauthorized_client/.test(kode)) return 'Client ID Google belum cocok dengan alamat aplikasi ini. Cek langkah di README.';
+  return `Google menolak (${kode || 'tanpa keterangan'}).`;
+}
+
+function tokenBerlaku(): string | undefined {
+  try {
+    const x = JSON.parse(localStorage.getItem(KUNCI_TOKEN) ?? 'null') as { t: string; exp: number } | null;
+    return x && x.exp - 60_000 > Date.now() ? x.t : undefined;
+  } catch { return undefined; }
+}
+const buangToken = () => localStorage.removeItem(KUNCI_TOKEN);
+
+/** Harus dipanggil langsung dari ketukan (tanpa await sebelumnya), karena membuka jendela Google. */
+function mintaToken(prompt: '' | 'consent'): Promise<string> {
+  if (!klien) return Promise.reject(new Error('Google belum siap. Tunggu sebentar lalu coba lagi.'));
+  const p = new Promise<string>((res, rej) => menunggu.push({ res, rej }));
+  const hint = getSettings().driveEmail || undefined;
+  klien.k.requestAccessToken({ prompt, hint });
+  return p;
+}
+
+/**
+ * Dipanggil di awal ketukan tombol simpan. Kalau Drive terhubung dan tokennya habis,
+ * minta token baru selagi masih dalam ketukan; unggahan menyusul setelah data tersimpan.
+ */
+export function segarkanTokenDrive(): void {
+  const st = getSettings();
+  if (!driveBisa() || !st.driveTerhubung || tokenBerlaku() || !klien) return;
+  mintaToken('').then(() => jadwalkan(3000), () => { /* dibatalkan: tetap tertunda */ });
+}
+
+/* ---------- API Drive ---------- */
+class TokenHabis extends Error {}
+
+async function api(token: string, url: string, init: RequestInit = {}): Promise<Response> {
+  const r = await fetch(url.startsWith('http') ? url : API + url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } });
+  if (r.status === 401) { buangToken(); throw new TokenHabis('Izin Google habis'); }
+  if (!r.ok) {
+    let isi = '';
+    try { isi = ((await r.json()) as { error?: { message?: string } }).error?.message ?? ''; } catch { /* bukan JSON */ }
+    throw new Error(`Drive menolak (${r.status}) ${isi}`.trim());
+  }
+  return r;
+}
+const q = (s: string) => encodeURIComponent(s);
+
+async function folderCadangan(token: string): Promise<string> {
+  const id = getSettings().driveFolderId;
+  if (id) {
+    try {
+      const f = (await (await api(token, `/drive/v3/files/${id}?fields=id,trashed`)).json()) as { trashed?: boolean };
+      if (!f.trashed) return id;
+    } catch (e) { if (e instanceof TokenHabis) throw e; /* folder dihapus: buat lagi */ }
+  }
+  const cari = (await (await api(token, `/drive/v3/files?fields=files(id)&q=${q(`name='${NAMA_FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}`)).json()) as { files: { id: string }[] };
+  let baru = cari.files[0]?.id;
+  if (!baru) {
+    const r = await api(token, '/drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: NAMA_FOLDER, mimeType: 'application/vnd.google-apps.folder' }) });
+    baru = ((await r.json()) as { id: string }).id;
+  }
+  setSettings({ driveFolderId: baru });
+  return baru;
+}
+
+const tanggalLokal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+async function unggah(token: string, akhiran = ''): Promise<void> {
+  const folder = await folderCadangan(token);
+  const nama = `${AWALAN}${tanggalLokal()}${akhiran}.json`;
+  const ada = (await (await api(token, `/drive/v3/files?fields=files(id)&q=${q(`name='${nama}' and '${folder}' in parents and trashed=false`)}`)).json()) as { files: { id: string }[] };
+  const id = ada.files[0]?.id;
+  const isi = new Blob([await ekspor()], { type: 'application/json' });
+
+  // Unggahan bertahap (resumable): aman untuk berkas besar karena foto dan rekaman ikut.
+  const awal = await api(token, id ? `${API}/upload/drive/v3/files/${id}?uploadType=resumable` : `${API}/upload/drive/v3/files?uploadType=resumable`, {
+    method: id ? 'PATCH' : 'POST',
+    headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/json' },
+    body: JSON.stringify(id ? {} : { name: nama, parents: [folder], mimeType: 'application/json' }),
+  });
+  const lokasi = awal.headers.get('Location');
+  if (lokasi) {
+    const r = await fetch(lokasi, { method: 'PUT', body: isi });
+    if (r.status === 401) { buangToken(); throw new TokenHabis('Izin Google habis'); }
+    if (!r.ok) throw new Error(`Unggah gagal (${r.status})`);
+  } else {
+    // Cadangan bila alamat unggahan tidak terbaca: unggah sekali jalan (batas 5 MB).
+    const batas = 'ider' + Date.now();
+    const meta = JSON.stringify(id ? {} : { name: nama, parents: [folder], mimeType: 'application/json' });
+    const tubuh = new Blob([`--${batas}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${batas}\r\nContent-Type: application/json\r\n\r\n`, isi, `\r\n--${batas}--`]);
+    await api(token, id ? `${API}/upload/drive/v3/files/${id}?uploadType=multipart` : `${API}/upload/drive/v3/files?uploadType=multipart`, {
+      method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${batas}` }, body: tubuh,
+    });
+  }
+
+  // Simpan 14 hari terakhir saja.
+  const semua = (await (await api(token, `/drive/v3/files?pageSize=100&orderBy=name desc&fields=files(id,name)&q=${q(`'${folder}' in parents and trashed=false`)}`)).json()) as { files: { id: string; name: string }[] };
+  const lama = semua.files.filter((f) => f.name.startsWith(AWALAN)).slice(SIMPAN_BERKAS);
+  for (const f of lama) await api(token, `/drive/v3/files/${f.id}`, { method: 'DELETE' }).catch(() => undefined);
+
+  const now = Date.now();
+  setSettings({ driveTerakhir: now, lastBackup: now });
+}
+
+/* ---------- Penjadwal ---------- */
+let pengatur: ReturnType<typeof setTimeout> | undefined;
+let sedang = false;
+
+function jadwalkan(ms: number) {
+  clearTimeout(pengatur);
+  pengatur = setTimeout(() => void unggahDiam(), ms);
+}
+
+async function unggahDiam(): Promise<void> {
+  const token = tokenBerlaku();
+  if (!token || sedang || !getSettings().driveTerhubung || !s.tertunda) return;
+  sedang = true;
+  set({ sibuk: true, pesan: '' });
+  tandaiTertunda(false);
+  try {
+    await unggah(token);
+  } catch (e) {
+    tandaiTertunda(true);
+    if (!(e instanceof TokenHabis)) set({ pesan: e instanceof Error ? e.message : 'Cadangan gagal' });
+  } finally {
+    sedang = false;
+    set({ sibuk: false });
+  }
+}
+
+if (driveBisa()) {
+  saatDataBerubah(() => {
+    if (!getSettings().driveTerhubung) return;
+    tandaiTertunda(true);
+    jadwalkan(15_000);
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && s.tertunda) void unggahDiam(); });
+}
+
+/** Dipanggil sekali saat aplikasi dibuka. */
+export function mulaiDrive() {
+  if (!driveBisa() || !getSettings().driveTerhubung) return;
+  void siapkanDrive().then(() => { if (s.tertunda) jadwalkan(2000); });
+}
+
+/* ---------- Tindakan dari tombol (harus dari ketukan) ---------- */
+async function denganToken<T>(kerja: (t: string) => Promise<T>, prompt: '' | 'consent' = ''): Promise<T> {
+  const ada = tokenBerlaku();
+  const t = ada ?? (await mintaToken(prompt));
+  try {
+    return await kerja(t);
+  } catch (e) {
+    if (e instanceof TokenHabis && ada) return kerja(await mintaToken(''));
+    throw e;
+  }
+}
+
+async function jalankan<T>(kerja: () => Promise<T>): Promise<T | undefined> {
+  set({ sibuk: true, pesan: '' });
+  try { return await kerja(); } catch (e) { set({ pesan: e instanceof Error ? e.message : 'Gagal' }); return undefined; } finally { set({ sibuk: false }); }
+}
+
+export function hubungkanDrive() {
+  // token diminta lebih dulu supaya jendela Google tidak diblokir
+  const p = mintaToken('consent');
+  return jalankan(async () => {
+    const t = await p;
+    const r = (await (await api(t, '/drive/v3/about?fields=user(emailAddress)')).json()) as { user?: { emailAddress?: string } };
+    setSettings({ driveTerhubung: true, driveEmail: r.user?.emailAddress ?? '' });
+    tandaiTertunda(false);
+    await unggah(t);
+  });
+}
+
+export function cadangkanKeDriveSekarang() {
+  return jalankan(async () => {
+    tandaiTertunda(false);
+    try { await denganToken(unggah); } catch (e) { tandaiTertunda(true); throw e; }
+  });
+}
+
+export interface BerkasCadangan { id: string; name: string; modifiedTime: string; size?: string }
+
+export function daftarCadanganDrive() {
+  return jalankan(() => denganToken(async (t) => {
+    const folder = await folderCadangan(t);
+    const r = (await (await api(t, `/drive/v3/files?pageSize=${SIMPAN_BERKAS}&orderBy=name desc&fields=files(id,name,modifiedTime,size)&q=${q(`'${folder}' in parents and trashed=false`)}`)).json()) as { files: BerkasCadangan[] };
+    return r.files.filter((f) => f.name.startsWith(AWALAN));
+  }));
+}
+
+export function pulihkanDariDrive(id: string) {
+  return jalankan(() => denganToken(async (t) => {
+    const teks = await (await api(t, `/drive/v3/files/${id}?alt=media`)).text();
+    if (!teks.includes('"app":"ider"')) throw new Error('Berkas ini bukan cadangan Ider');
+    // Simpan dulu keadaan sekarang, supaya salah pilih cadangan masih bisa dibatalkan.
+    await unggah(t, `-sebelum-pulih-${String(new Date().getHours()).padStart(2, '0')}${String(new Date().getMinutes()).padStart(2, '0')}`);
+    await impor(teks);
+    tandaiTertunda(false);
+    return true;
+  }));
+}
+
+export function putuskanDrive() {
+  const t = tokenBerlaku();
+  if (t) try { gis()?.accounts.oauth2.revoke(t); } catch { /* abaikan */ }
+  buangToken();
+  tandaiTertunda(false);
+  setSettings({ driveTerhubung: false, driveEmail: '', driveFolderId: undefined });
+  set({ pesan: '' });
+}

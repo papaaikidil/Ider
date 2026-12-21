@@ -4,8 +4,10 @@ import { db, simpanTitipanAwal } from '../lib/db';
 import { hitungItem, hitungKunjungan } from '../lib/hitung';
 import { rp } from '../lib/format';
 import { useNav } from '../lib/nav';
-import { Footer, HeaderBack, Icon, Kosong, Langkah, Stepper, TombolUtama } from '../components/ui';
-import { Perekam } from '../components/Rekaman';
+import { Footer, HeaderBack, Icon, Kartu, Kosong, Langkah, Stepper, TombolUtama } from '../components/ui';
+import { PerekamLipat } from '../components/Rekaman';
+import { KolomCatatan } from '../components/Catatan';
+import { segarkanTokenDrive } from '../lib/drive';
 
 interface Baris { produkId: number; nama: string; harga: number; lalu: number; ditemukan: number; rusak: number; bukaRusak: boolean }
 
@@ -19,6 +21,7 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
   }, [tokoId]);
   const [baris, setBaris] = useState<Baris[] | null>(null);
   const [awal, setAwal] = useState<Record<number, number>>({});
+  const [catatan, setCatatan] = useState('');
 
   useEffect(() => {
     if (!data || baris) return;
@@ -42,9 +45,8 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
     return (
       <div className="flex h-full flex-col">
         <HeaderBack judul="Titipan pertama" sub={`${toko.nama}${toko.pemilik ? ' · ' + toko.pemilik : ''}`} />
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto *:shrink-0 px-4 pb-4">
           <p className="rounded-xl bg-accent-soft p-3 text-[13px] leading-snug">Belum ada barang di toko ini. Isi jumlah yang dititipkan hari ini. Belum ada tagihan.</p>
-          <Perekam tokoId={tokoId} namaToko={toko.nama} />
           {aktif.length === 0 && <Kosong judul="Daftar produk kosong" isi="Tambahkan produk dan harganya dulu di menu Akun." />}
           {aktif.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3.5">
@@ -55,11 +57,14 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
               <Stepper label={`jumlah titip ${p.nama}`} nilai={awal[p.id!] ?? 0} onUbah={(n) => setAwal({ ...awal, [p.id!]: n })} />
             </div>
           ))}
+          <Kartu><KolomCatatan nilai={catatan} onUbah={setCatatan} /></Kartu>
+          <PerekamLipat tokoId={tokoId} namaToko={toko.nama} />
         </div>
         <Footer>
           <div className="mb-2.5 flex items-baseline justify-between"><p className="text-[13px] font-semibold text-sub">Nilai titipan · {qty} pcs</p><p className="text-[22px] font-extrabold">{rp(total)}</p></div>
           <TombolUtama disabled={qty === 0} onClick={async () => {
-            const id = await simpanTitipanAwal(tokoId, aktif.map((p) => ({ produkId: p.id!, nama: p.nama, harga: p.harga, qty: awal[p.id!] ?? 0 })));
+            segarkanTokenDrive();
+            const id = await simpanTitipanAwal(tokoId, aktif.map((p) => ({ produkId: p.id!, nama: p.nama, harga: p.harga, qty: awal[p.id!] ?? 0 })), catatan);
             nav.ganti({ n: 'nota', kunjunganId: id });
           }}><Icon n="check" w={2.2} /> <span>Simpan & buat nota</span></TombolUtama>
         </Footer>
@@ -74,8 +79,7 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
       <HeaderBack judul="Hitung barang" sub={`${toko.nama}${toko.pemilik ? ' · ' + toko.pemilik : ''}`} />
       <Langkah aktif={1} />
       <p className="mx-4 mb-3 rounded-xl bg-accent-soft p-3 text-[13px] leading-snug">Hitung semua barang yang masih ada di toko, termasuk yang rusak. Tagihan dihitung otomatis.</p>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
-        <Perekam tokoId={tokoId} namaToko={toko.nama} />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto *:shrink-0 px-4 pb-4">
         {baris.map((b, i) => {
           const r = hitungItem(b);
           const tampilRusak = b.bukaRusak || b.rusak > 0;
@@ -114,6 +118,7 @@ export default function Kunjungan({ tokoId }: { tokoId: number }) {
             </div>
           );
         })}
+        <PerekamLipat tokoId={tokoId} namaToko={toko.nama} />
       </div>
       <Footer>
         <div className="flex flex-col gap-1">

@@ -5,7 +5,11 @@ export interface ItemHitung {
   lalu: number; // titipan kunjungan lalu
   ditemukan: number; // ditemukan di toko (termasuk yang rusak)
   rusak: number; // rusak / kedaluwarsa, ditarik, tidak ditagih
+  titip?: number; // titip baru bila diatur sendiri (dipakai saat isiUlang = false)
 }
+
+/** Jumlah titip baru satu produk: sama dengan yang laku, atau angka yang diatur sendiri. */
+export const titipBaru = (i: ItemHitung, isiUlang: boolean) => (isiUlang ? hitungItem(i).laku : Math.max(0, i.titip ?? 0));
 
 export function hitungItem(i: ItemHitung) {
   const over = i.ditemukan > i.lalu;
@@ -14,7 +18,7 @@ export function hitungItem(i: ItemHitung) {
 }
 
 export function hitungKunjungan(items: ItemHitung[], isiUlang: boolean) {
-  let tagihan = 0, totalLaku = 0, totalRusak = 0, totalLalu = 0, sisaBaikQty = 0, sisaBaikNilai = 0, titipBaruNilai = 0;
+  let tagihan = 0, totalLaku = 0, totalRusak = 0, totalLalu = 0, sisaBaikQty = 0, sisaBaikNilai = 0, titipBaruQty = 0, titipBaruNilai = 0;
   let adaLebih = false;
   for (const it of items) {
     const h = hitungItem(it);
@@ -25,9 +29,10 @@ export function hitungKunjungan(items: ItemHitung[], isiUlang: boolean) {
     totalLalu += it.lalu;
     sisaBaikQty += h.sisaBaik;
     sisaBaikNilai += h.sisaBaik * it.harga;
-    if (isiUlang) titipBaruNilai += h.laku * it.harga;
+    const tb = titipBaru(it, isiUlang);
+    titipBaruQty += tb;
+    titipBaruNilai += tb * it.harga;
   }
-  const titipBaruQty = isiUlang ? totalLaku : 0;
   return {
     tagihan, totalLaku, totalRusak, totalLalu, adaLebih,
     sisaBaikQty, sisaBaikNilai, titipBaruQty, titipBaruNilai,

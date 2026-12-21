@@ -5,7 +5,8 @@ import { hariPendek, jam, nomorWa, rp } from '../lib/format';
 import { labelStatus } from '../lib/status';
 import { useNav } from '../lib/nav';
 import { Field, HeaderBack, Icon, inputCls, Kartu, Pill, TombolKedua, TombolUtama, useBlobUrl } from '../components/ui';
-import { DaftarRekaman, Perekam } from '../components/Rekaman';
+import { DaftarRekaman, PerekamLipat } from '../components/Rekaman';
+import { CatatanBaru, DaftarCatatan } from '../components/Catatan';
 
 export default function DetailToko({ tokoId }: { tokoId: number }) {
   const nav = useNav();
@@ -32,7 +33,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
   return (
     <div className="flex h-full flex-col">
       <HeaderBack judul={t.nama} sub={[t.pemilik, t.alamat].filter(Boolean).join(' · ') || undefined} />
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto *:shrink-0 px-4 pb-6">
         <div className="flex items-center gap-3">
           <div className="size-[76px] flex-none overflow-hidden rounded-[14px] bg-line text-center text-[11px] font-semibold text-sub">
             {foto ? <img src={foto} alt={`Foto depan ${t.nama}`} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center">Foto depan</span>}
@@ -58,8 +59,8 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
 
         {t.aktif && <TombolUtama tinggi={50} onClick={() => nav.buka({ n: 'kunjungan', tokoId })}><span>{punyaStok ? 'Mulai kunjungan' : 'Titip barang pertama'}</span><Icon n="next" w={2.2} /></TombolUtama>}
 
-        <Perekam tokoId={tokoId} namaToko={t.nama} />
-        <DaftarRekaman tokoId={tokoId} namaToko={t.nama} />
+        <CatatanBaru tokoId={tokoId} />
+        <DaftarCatatan tokoId={tokoId} />
 
         <section className="flex flex-col gap-2">
           <h2 className="text-[15px] font-bold">Riwayat kunjungan</h2>
@@ -74,6 +75,9 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
             </div>
           )}
         </section>
+
+        <PerekamLipat tokoId={tokoId} namaToko={t.nama} />
+        <DaftarRekaman tokoId={tokoId} namaToko={t.nama} />
 
         {ubah ? (
           <Kartu className="flex flex-col gap-3">

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, ekspor, hapusSemua, impor, isiDataContoh } from '../lib/db';
 import { rp } from '../lib/format';
@@ -6,11 +6,20 @@ import { AKSEN, setSettings, useSettings } from '../lib/settings';
 import { bagikanBerkas, bukaBerkas } from '../lib/perangkat';
 import { usePosisi } from '../lib/posisi';
 import { PENYEDIA, tileAktif } from '../lib/peta';
-import { Field, inputCls, Kartu, TombolKedua } from '../components/ui';
+import { Field, inputCls, Kartu, TombolKedua, TombolUtama } from '../components/ui';
+import { cadangkanKeDriveSekarang, daftarCadanganDrive, driveBisa, hubungkanDrive, pulihkanDariDrive, putuskanDrive, siapkanDrive, useDrive, type BerkasCadangan } from '../lib/drive';
 
 const Bagian = ({ judul, children, cat }: { judul: string; children: ReactNode; cat?: string }) => (
   <Kartu className="flex flex-col gap-3"><h2 className="text-[15px] font-bold">{judul}</h2>{children}{cat && <p className="text-[12px] leading-snug text-sub">{cat}</p>}</Kartu>
 );
+
+/** ider-cadangan-2026-12-21-sebelum-pulih-1634.json → "21 Des 2026 · sebelum pulih 16.34" */
+function namaCadangan(n: string): string {
+  const m = /(\d{4})-(\d{2})-(\d{2})(?:-sebelum-pulih-(\d{2})(\d{2}))?/.exec(n);
+  if (!m) return n;
+  const tgl = new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  return m[4] ? `${tgl} · sebelum pulih ${m[4]}.${m[5]}` : tgl;
+}
 
 export default function Akun() {
   const s = useSettings();
@@ -19,13 +28,16 @@ export default function Akun() {
   const nToko = useLiveQuery(() => db.toko.count(), []);
   const [baru, setBaru] = useState({ nama: '', harga: '' });
   const [info, setInfo] = useState('');
+  const drv = useDrive();
+  const [daftarDrive, setDaftarDrive] = useState<BerkasCadangan[] | null>(null);
+  useEffect(() => { if (s.driveClientId) void siapkanDrive(); }, [s.driveClientId]);
 
   const cadangkan = async () => {
     try {
       const blob = new Blob([await ekspor()], { type: 'application/json' });
       await bagikanBerkas(blob, `ider-cadangan-${new Date().toISOString().slice(0, 10)}.json`, 'Cadangan Ider');
       setSettings({ lastBackup: Date.now() });
-      setInfo('Cadangan dibuat. Simpan berkasnya di Google Drive atau kirim ke diri sendiri.');
+      setInfo('Berkas cadangan dibuat. Simpan di Google Drive atau kirim ke diri sendiri.');
     } catch (e) {
       if (!(e instanceof Error && /abort|cancel/i.test(e.name + e.message))) setInfo('Cadangan gagal dibuat.');
     }
@@ -105,8 +117,56 @@ export default function Akun() {
         <p className="text-[12.5px] font-semibold text-sub">{tileAktif(s) ? 'Peta aktif. Buka tab Peta untuk melihatnya.' : 'Peta belum aktif.'}</p>
       </Bagian>
 
-      <Bagian judul="Cadangan data" cat="Cadangan otomatis ke Google Drive menyusul. Sementara ini buat cadangan manual, lalu simpan berkasnya di Drive. Semua data (toko, foto, rekaman) ikut.">
-        <p className="text-[13px] text-sub">{s.lastBackup ? `Terakhir: ${new Date(s.lastBackup).toLocaleString('id-ID')}` : 'Belum pernah dicadangkan.'} · {nToko ?? 0} toko</p>
+      <Bagian judul="Cadangan data" cat="Semua data ikut: toko, foto, kunjungan, catatan, dan rekaman.">
+        <p className="text-[13px] text-sub">{s.lastBackup ? `Terakhir: ${new Date(s.lastBackup).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Belum pernah dicadangkan.'} · {nToko ?? 0} toko</p>
+
+        {driveBisa() ? (
+          <div className="flex flex-col gap-2.5 rounded-xl border border-line p-3">
+            <p className="text-[14px] font-bold">Otomatis ke Google Drive</p>
+            {!s.driveTerhubung && !s.driveClientId && (
+              <p className="text-[12.5px] leading-snug text-sub">Perlu Client ID Google, diatur sekali saja. Langkahnya ada di README repo Ider, bagian "Cadangan Google Drive".</p>
+            )}
+            {!s.driveTerhubung && (
+              <Field label="Client ID Google"><input className={inputCls} autoComplete="off" value={s.driveClientId} onChange={(e) => setSettings({ driveClientId: e.target.value.trim() })} placeholder="…apps.googleusercontent.com" /></Field>
+            )}
+            {!s.driveTerhubung && s.driveClientId && (
+              <>
+                <TombolUtama tinggi={48} disabled={!drv.siap || drv.sibuk} onClick={() => void hubungkanDrive()}>{drv.siap ? 'Hubungkan Google Drive' : 'Menyiapkan Google…'}</TombolUtama>
+                <p className="text-[12px] leading-snug text-mute">Ider hanya bisa melihat berkas cadangan buatannya sendiri, bukan isi Drive lainnya.</p>
+              </>
+            )}
+            {s.driveTerhubung && (
+              <>
+                <p className="text-[13px] text-sub">Akun: <b className="text-ink">{s.driveEmail || 'Google'}</b><br />{drv.sibuk ? 'Sedang mencadangkan…' : drv.tertunda ? 'Ada perubahan yang belum dicadangkan.' : s.driveTerakhir ? `Terakhir ke Drive: ${new Date(s.driveTerakhir).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <TombolKedua disabled={drv.sibuk} onClick={() => void cadangkanKeDriveSekarang()}>Cadangkan</TombolKedua>
+                  <TombolKedua disabled={drv.sibuk} onClick={() => void daftarCadanganDrive().then((x) => x && setDaftarDrive(x))}>Pulihkan dari Drive</TombolKedua>
+                </div>
+                {daftarDrive && (
+                  <div className="flex flex-col overflow-hidden rounded-xl border border-line">
+                    {daftarDrive.length === 0 && <p className="p-3 text-[13px] text-sub">Belum ada cadangan di Drive.</p>}
+                    {daftarDrive.map((f, i) => (
+                      <div key={f.id} className={`flex items-center justify-between gap-2 px-3 py-2 ${i ? 'border-t border-line2' : ''}`}>
+                        <div className="min-w-0"><p className="truncate text-[13px] font-bold">{namaCadangan(f.name)}</p><p className="text-[11.5px] text-mute">{new Date(f.modifiedTime).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}{f.size ? ` · ${Math.max(1, Math.round(Number(f.size) / 1024))} KB` : ''}</p></div>
+                        <button type="button" disabled={drv.sibuk} onClick={() => {
+                          if (!confirm('Data di HP ini akan DIGANTI dengan cadangan ini. Keadaan sekarang disimpan dulu ke Drive. Lanjut?')) return;
+                          void pulihkanDariDrive(f.id).then((ok) => { if (ok) { setDaftarDrive(null); setInfo('Data berhasil dipulihkan dari Drive.'); } });
+                        }} className="h-9 flex-none rounded-lg border border-edge bg-card px-3 text-[12.5px] font-bold">Pulihkan</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button type="button" onClick={() => { if (confirm('Putuskan Google Drive? Cadangan yang sudah ada di Drive tidak dihapus.')) { putuskanDrive(); setDaftarDrive(null); } }}
+                  className="h-9 self-start border-0 bg-transparent p-0 text-[12.5px] font-bold text-bad-ink">Putuskan Google Drive</button>
+              </>
+            )}
+            {drv.pesan && <p className="rounded-lg bg-bad-soft p-2.5 text-[12.5px] text-bad-ink">{drv.pesan}</p>}
+          </div>
+        ) : (
+          <p className="text-[12.5px] leading-snug text-sub">Cadangan otomatis ke Drive ada di versi web Ider. Di aplikasi ini, ketuk Buat cadangan lalu pilih Google Drive.</p>
+        )}
+
+        <p className="pt-1 text-[13px] font-bold">Berkas cadangan</p>
         <div className="grid grid-cols-2 gap-2"><TombolKedua onClick={() => void cadangkan()}>Buat cadangan</TombolKedua><TombolKedua onClick={() => void pulihkan()}>Pulihkan</TombolKedua></div>
         {info && <p className="rounded-xl bg-accent-soft p-3 text-[13px]">{info}</p>}
       </Bagian>
@@ -122,7 +182,7 @@ export default function Akun() {
             onClick={() => { if (confirm('Hapus SEMUA data di HP ini? Ini tidak bisa dibatalkan.')) void hapusSemua().then(() => setInfo('Semua data sudah dihapus.')); }}>Hapus semua data</button>
         </Bagian>
       )}
-      <p className="text-center text-[12px] text-mute">Ider 0.1 · data tersimpan di HP ini</p>
+      <p className="text-center text-[12px] text-mute">Ider 0.3 · data tersimpan di HP ini</p>
     </div>
   );
 }

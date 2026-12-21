@@ -6,6 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './lib/db';
 import { useSettings } from './lib/settings';
 import Sambutan from './screens/Sambutan';
+import { mulaiDrive } from './lib/drive';
 import { BottomNav } from './components/ui';
 import { PitaRekam } from './components/Rekaman';
 import Home from './screens/Home';
@@ -43,6 +44,8 @@ export default function App() {
     r.style.setProperty('--accent', gelap ? `color-mix(in srgb, ${s.accent} 72%, white)` : s.accent);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', gelap ? '#0B1220' : '#F4F6F8');
   }, [s.accent, gelap]);
+
+  useEffect(() => { mulaiDrive(); }, []);
 
   const kembali = useCallback(() => {
     setTumpuk((t) => {

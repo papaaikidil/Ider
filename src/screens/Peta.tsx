@@ -10,6 +10,7 @@ import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { Icon, Pill, TombolUtama, useBlobUrl } from '../components/ui';
 import { tokoJadwalHariIni } from './Home';
+import { CatatanTerakhir } from '../components/Catatan';
 
 const SVG: Record<Status, string> = {
   lancar: '<path d="m6 12 4 4 8-8"/>',
@@ -148,7 +149,7 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
   const punyaStok = t.stokQty > 0 || (riwayat?.length ?? 0) > 0;
   const lk = 'flex h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-card text-[13.5px] font-bold text-ink no-underline';
   return (
-    <section aria-label="Info toko terpilih" className="absolute inset-x-0 bottom-0 z-[600] flex max-h-[85%] flex-col gap-3.5 overflow-y-auto rounded-t-3xl bg-card px-4 pb-4 pt-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)]">
+    <section aria-label="Info toko terpilih" className="absolute inset-x-0 bottom-0 z-[600] flex max-h-[85%] flex-col *:shrink-0 gap-3.5 overflow-y-auto rounded-t-3xl bg-card px-4 pb-4 pt-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)]">
       <button type="button" aria-label="Tutup info toko" onClick={tutup} className="h-4 w-full self-center border-0 bg-transparent p-0"><span className="mx-auto block h-[5px] w-10 rounded-full bg-edge" /></button>
       <div className="flex items-center gap-3">
         <div className="size-[76px] flex-none overflow-hidden rounded-[14px] bg-line text-center text-[11px] font-semibold text-sub">
@@ -169,6 +170,7 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
         <p className="text-[12.5px] text-sub">{terakhir ? `Terakhir ${hariPendek(terakhir.waktu)} · dibayar ${rp(terakhir.dibayar)}` : 'Belum ada kunjungan'}</p>
         <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className="h-8 border-0 bg-transparent p-0 text-[13px] font-bold text-accent">Riwayat</button>
       </div>
+      <CatatanTerakhir tokoId={t.id!} />
       <div className="grid grid-cols-3 gap-2">
         <a href={t.hp ? `tel:${t.hp}` : undefined} aria-disabled={!t.hp} className={`${lk} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="phone" /> Telepon</a>
         <a href={t.hp ? `https://wa.me/${nomorWa(t.hp)}` : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!t.hp} className={`${lk} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="chat" /> WhatsApp</a>

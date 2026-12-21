@@ -35,9 +35,10 @@ export default function Nota({ kunjunganId }: { kunjunganId: number }) {
   const retur = k.items.filter((i) => i.rusak > 0);
   const nama = toko.pemilik ? `${toko.nama} (${toko.pemilik})` : toko.nama;
   const lunas = k.sisa <= 0;
+  const titipBaruQty = k.items.reduce((a, i) => a + i.titipBaru, 0);
 
   return (
-    <div className="pt-safe pb-safe flex h-full flex-col gap-3.5 overflow-y-auto bg-surface px-6 pb-5 pt-4">
+    <div className="pt-safe pb-safe flex h-full flex-col gap-3.5 overflow-y-auto *:shrink-0 bg-surface px-6 pb-5 pt-4">
       <header className="flex items-center gap-3">
         <div className="flex size-12 flex-none items-center justify-center rounded-full bg-ok-soft text-ok-ink"><Icon n="check" s={24} w={2.6} /></div>
         <div className="flex flex-col gap-0.5">
@@ -80,7 +81,7 @@ export default function Nota({ kunjunganId }: { kunjunganId: number }) {
               ))}
             </tr></thead>
             <tbody>
-              {k.items.map((i) => (
+              {k.items.filter((i) => i.lalu > 0).map((i) => (
                 <tr key={i.produkId}>
                   <th scope="row" className="py-1.5 text-left font-semibold">{i.nama.replace(/\s\d+\s?(g|ml)$/i, '')}</th>
                   <td className="text-right">{i.lalu}</td><td className="text-right">{i.ditemukan}</td>
@@ -104,8 +105,11 @@ export default function Nota({ kunjunganId }: { kunjunganId: number }) {
           </div>
         )}
         <div className="border-t border-dashed border-edge" />
+        {!k.titipanAwal && !k.isiUlang && titipBaruQty > 0 && (
+          <p className="text-[12px] leading-snug"><span className="text-sub">Titip baru: </span>{k.items.filter((i) => i.titipBaru > 0).map((i) => `${i.nama.replace(/\s\d+\s?(g|ml)$/i, '')} ${i.titipBaru}`).join(', ')}</p>
+        )}
         <div className="flex justify-between gap-2 text-[12.5px]">
-          <span className="text-sub">{k.isiUlang ? `Titip baru ${k.items.reduce((a, i) => a + i.titipBaru, 0)} pcs` : 'Tanpa titip baru'}</span>
+          <span className="text-sub">{titipBaruQty > 0 ? `Titip baru ${titipBaruQty} pcs` : 'Tanpa titip baru'}</span>
           <span className="font-bold">Barang di toko {rp(k.stokSesudahNilai)}</span>
         </div>
         <p className="text-center text-[11px] text-mute">Terima kasih · dicatat dengan Ider</p>

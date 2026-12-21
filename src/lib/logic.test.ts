@@ -24,6 +24,22 @@ describe('hitung kunjungan', () => {
     const b = hitungKunjungan(items, false);
     expect([b.stokSesudahQty, b.stokSesudahNilai]).toEqual([32, 304_500]);
   });
+  it('titip ulang diatur sendiri, termasuk produk baru', () => {
+    const atur: ItemHitung[] = [
+      { ...items[0], titip: 0 }, // produk diganti: tidak diisi lagi
+      { ...items[1], titip: 9 },
+      { ...items[2], titip: 3 },
+      { ...items[3], titip: 0 },
+      { produkId: 5, nama: 'Produk baru', harga: 5000, lalu: 0, ditemukan: 0, rusak: 0, titip: 10 },
+    ];
+    const h = hitungKunjungan(atur, false);
+    expect(h.tagihan).toBe(178_500); // produk baru tidak menambah tagihan
+    expect(h.titipBaruQty).toBe(22);
+    expect(h.titipBaruNilai).toBe(9 * 8500 + 3 * 10000 + 10 * 5000);
+    expect(h.stokSesudahQty).toBe(32 + 22);
+    // mode otomatis mengabaikan angka titip
+    expect(hitungKunjungan(atur, true).titipBaruQty).toBe(24);
+  });
   it('ditemukan lebih dari titipan ditandai', () => {
     const h = hitungKunjungan([{ ...items[0], ditemukan: 25 }], true);
     expect(h.adaLebih).toBe(true);
