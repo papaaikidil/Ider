@@ -6,9 +6,41 @@ import { kejadianOmset } from '../lib/omset';
 import { ambilFoto } from '../lib/perangkat';
 import { useNav } from '../lib/nav';
 import { setSettings, useSettings } from '../lib/settings';
-import { Field, Icon, inputCls, Kartu } from '../components/ui';
+import { Icon, Kartu } from '../components/ui';
+import { useKembaliMenutup } from '../lib/kembali';
 
 const keDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+
+/** Satu isian profil: tampil sebagai tulisan, baru bisa diketik setelah tombol Ubah di kanan diketuk. */
+function Baris({ label, nilai, contoh, jenis, onSimpan }: { label: string; nilai: string; contoh: string; jenis?: 'tel' | 'panjang'; onSimpan: (v: string) => void }) {
+  const [teks, setTeks] = useState<string>(); // undefined = tidak sedang diubah
+  const ubah = teks !== undefined;
+  useKembaliMenutup(ubah, () => setTeks(undefined)); // tombol kembali membatalkan ubah
+  const simpan = () => { onSimpan((teks ?? '').trim()); setTeks(undefined); };
+  const kotak = 'box-border w-full rounded-xl border border-edge bg-card px-3.5 text-[15px] text-ink';
+  return (
+    <div className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-[12.5px] font-semibold text-sub">{label}</p>
+          {!ubah && <p className={`whitespace-pre-wrap break-words text-[15.5px] ${nilai ? 'font-bold' : 'text-mute'}`}>{nilai || 'Belum diisi'}</p>}
+        </div>
+        {!ubah && <button type="button" aria-label={`Ubah ${label}`} onClick={() => setTeks(nilai)} className="h-10 flex-none rounded-xl border border-edge bg-card px-4 text-[13px] font-bold text-accent">Ubah</button>}
+      </div>
+      {ubah && (
+        <>
+          {jenis === 'panjang'
+            ? <textarea autoFocus rows={2} aria-label={label} value={teks} placeholder={contoh} onChange={(e) => setTeks(e.target.value)} className={`${kotak} resize-y py-3`} />
+            : <input autoFocus type={jenis ?? 'text'} aria-label={label} value={teks} placeholder={contoh} onChange={(e) => setTeks(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') simpan(); }} className={`${kotak} h-12`} />}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setTeks(undefined)} className="h-10 rounded-xl border border-edge bg-card px-4 text-[13px] font-bold text-ink">Batal</button>
+            <button type="button" onClick={simpan} className="h-10 rounded-xl border-0 bg-accent px-5 text-[13px] font-bold text-white">Simpan</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 /** Profil sales: data diri dan ringkasan kerja sejak awal memakai aplikasi. */
 export default function Profil() {
@@ -60,10 +92,10 @@ export default function Profil() {
       </div>
       <p className="px-1 text-[12px] leading-snug text-sub">Omset = nilai barang laku dari semua penagihan. Uang yang sudah diterima: <b className="text-ink">{rp(jumlah('masuk'))}</b>.</p>
 
-      <Kartu className="flex flex-col gap-3">
-        <Field label="Nama"><input className={inputCls} value={s.nama} onChange={(e) => setSettings({ nama: e.target.value })} placeholder="mis. Wildan" /></Field>
-        <Field label="No. HP (tampil di nota)"><input type="tel" className={inputCls} value={s.hp} onChange={(e) => setSettings({ hp: e.target.value })} placeholder="08…" /></Field>
-        <Field label="Alamat"><textarea rows={2} value={s.alamat} onChange={(e) => setSettings({ alamat: e.target.value })} placeholder="mis. Jl. Mawar No. 12" className="box-border w-full resize-y rounded-xl border border-edge bg-card px-3.5 py-3 text-[15px] text-ink" /></Field>
+      <Kartu className="flex flex-col [&>*+*]:border-t [&>*+*]:border-line2">
+        <Baris label="Nama" nilai={s.nama} contoh="mis. Wildan" onSimpan={(v) => setSettings({ nama: v })} />
+        <Baris label="No. HP (tampil di nota)" nilai={s.hp} contoh="08…" jenis="tel" onSimpan={(v) => setSettings({ hp: v })} />
+        <Baris label="Alamat" nilai={s.alamat} contoh="mis. Jl. Mawar No. 12" jenis="panjang" onSimpan={(v) => setSettings({ alamat: v })} />
       </Kartu>
     </div>
   );
