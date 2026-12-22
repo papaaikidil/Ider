@@ -32,7 +32,13 @@ npm test
 
 ## Membuat APK
 
-Manual lewat GitHub Actions (`.github/workflows/apk.yml`): tab Actions → Build APK → Run workflow. Hasilnya ada di tab Actions → run terbaru → Artifacts → `ider-debug-apk`. APK debug bisa langsung dipasang di HP (izinkan pasang dari sumber lain).
+Manual lewat GitHub Actions (`.github/workflows/apk.yml`): tab Actions → Build APK → Run workflow.
+
+- **Unduh APK terbaru:** https://github.com/papaaikidil/Ider/releases/latest/download/Ider.apk (link tetap, tanpa login, tanpa zip).
+- APK ditandatangani dengan **kunci tetap** dari secret repo `IDER_KUNCI` (isi: `SANDI:KEYSTORE_BASE64`, alias `ider`). Karena kuncinya selalu sama dan nomor versi naik otomatis (`versionCode` = nomor run), APK baru bisa dipasang di atas yang lama tanpa menghapus data.
+- **Jangan kehilangan kunci.** Cadangannya dipegang pemilik (file `IDER_KUNCI rahasia.txt`). Kunci tidak boleh masuk repo (repo publik; `*.keystore`/`*.jks` diabaikan git). Tanpa kunci yang sama, pembaruan harus menghapus aplikasi dulu dan datanya hilang.
+- SHA-1 sertifikat: `8B:ED:E4:4F:ED:4E:EF:1B:AD:B7:F5:48:72:00:FA:F0:FD:B0:19:F1` (dibutuhkan bila nanti memakai login Google di APK).
+- Bila secret belum ada, workflow membuat APK uji coba (debug) di Artifacts seperti dulu.
 
 Kunci yang dipakai aplikasi (MapTiler dan Client ID Google) ditanam di `src/config.ts`. Sales tidak mengisi apa pun. Untuk mengganti kunci, ubah file itu lalu push: web dan APK dibangun ulang otomatis. Jangan menaruh rahasia di file itu, karena isinya ikut ke situs publik.
 
@@ -142,4 +148,4 @@ Setiap fitur baru yang menyentuh titipan, penagihan, piutang, pembayaran, atau j
 ## Belum ada
 
 - Cadangan otomatis Drive di APK (di APK: cadangan manual lewat layar berbagi)
-- APK rilis bertanda tangan untuk Play Store (sekarang APK debug)
+- Terbit di Play Store (APK rilis bertanda tangan sudah ada di GitHub Releases)
