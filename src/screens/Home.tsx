@@ -186,8 +186,8 @@ export default function Home() {
             </div>
             {tab === 'hariIni' && daftar.length > 0 && (
               <div className="grid grid-cols-2 gap-2">
-                <p className="rounded-xl bg-[#15803D] px-3 py-2 text-[13px] font-extrabold text-white">✓ Sudah: {jmlSudah} toko</p>
-                <p className="rounded-xl bg-[#F59E0B] px-3 py-2 text-[13px] font-extrabold text-[#451A03]">Belum: {daftar.length - jmlSudah} toko</p>
+                <p className="rounded-xl bg-[#15803D] px-3 py-2 text-[13px] font-extrabold text-white">✓ Sudah dikunjungi: {jmlSudah}</p>
+                <p className="rounded-xl bg-[#F59E0B] px-3 py-2 text-[13px] font-extrabold text-[#451A03]">Belum dikunjungi: {daftar.length - jmlSudah}</p>
               </div>
             )}
             {daftar.length === 0 ? (
