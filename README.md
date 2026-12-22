@@ -73,7 +73,12 @@ Rinciannya:
 
 ## Cadangan Google Drive
 
-Versi web bisa mencadangkan otomatis ke Google Drive milik sales sendiri. Di APK fitur ini tidak bisa (Google melarang masuk akun di dalam WebView), jadi di APK pakai **Buat cadangan** lalu pilih Drive di layar berbagi.
+Web dan APK sama-sama bisa mencadangkan otomatis ke Google Drive milik sales sendiri.
+
+- **Web**: masuk lewat Google Identity Services (Client ID web di `src/config.ts`). Token ±1 jam; setelah habis diperbarui saat sales menekan tombol simpan.
+- **APK**: Google melarang masuk akun lewat jendela web di WebView, jadi APK memakai plugin sendiri `MasukDrive` (`android/app/src/main/java/id/ider/app/MasukDrivePlugin.java`, AuthorizationClient Google Play services). Izin diminta sekali; sesudahnya token diperbarui **diam-diam** tanpa jendela, jadi setiap perubahan dicadangkan sendiri ±15 detik kemudian.
+- Syarat APK: di Google Cloud (proyek yang sama dengan Client ID web) ada klien OAuth jenis **Android** dengan nama paket `id.ider.app` dan SHA-1 kunci tanda tangan `8B:ED:E4:4F:ED:4E:EF:1B:AD:B7:F5:48:72:00:FA:F0:FD:B0:19:F1`. Tanpa itu Google menolak (pesan: "belum didaftarkan di Google Cloud").
+- Data web dan data APK terpisah (masing-masing perangkat), tapi keduanya bisa memakai folder Drive yang sama untuk memindahkan data lewat Pulihkan.
 
 Cara kerja:
 
@@ -147,5 +152,4 @@ Setiap fitur baru yang menyentuh titipan, penagihan, piutang, pembayaran, atau j
 
 ## Belum ada
 
-- Cadangan otomatis Drive di APK (di APK: cadangan manual lewat layar berbagi)
 - Terbit di Play Store (APK rilis bertanda tangan sudah ada di GitHub Releases)

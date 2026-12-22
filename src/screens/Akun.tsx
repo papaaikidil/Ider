@@ -152,9 +152,7 @@ export default function Akun() {
             )}
             {drv.pesan && <p className="rounded-lg bg-bad-soft p-2.5 text-[12.5px] text-bad-ink">{drv.pesan}</p>}
           </div>
-        ) : (
-          <p className="text-[12.5px] leading-snug text-sub">Cadangan otomatis ke Drive ada di versi web Ider. Di aplikasi ini, ketuk Buat cadangan lalu pilih Google Drive.</p>
-        )}
+        ) : null}
 
         <p className="pt-1 text-[13px] font-bold">Berkas cadangan</p>
         <div className="grid grid-cols-2 gap-2"><TombolKedua onClick={() => void cadangkan()}>Buat cadangan</TombolKedua><TombolKedua onClick={() => void pulihkan()}>Pulihkan</TombolKedua></div>

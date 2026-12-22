@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { db, ekspor, impor, saatDataBerubah } from './db';
 import { getSettings, setSettings } from './settings';
 import { GOOGLE_CLIENT_ID } from '../config';
@@ -11,7 +11,9 @@ import { GOOGLE_CLIENT_ID } from '../config';
  * - Token Google berlaku ±1 jam. Selama token berlaku, setiap perubahan data diunggah diam-diam.
  *   Setelah habis, token diperbarui saat sales menekan tombol simpan (jendela Google muncul sekejap),
  *   atau lewat tombol di Beranda/Akun. Browser tidak mengizinkan jendela Google dibuka tanpa ketukan.
- * - Di APK (WebView) Google melarang masuk akun, jadi fitur ini hanya untuk versi web.
+ * - Di APK (WebView) Google melarang masuk akun lewat jendela web, jadi APK memakai izin bawaan Android
+ *   (plugin MasukDrive, AuthorizationClient Google Play services): izin diminta sekali, sesudahnya token
+ *   diperbarui diam-diam tanpa jendela, sehingga cadangan benar-benar otomatis.
  */
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -26,8 +28,12 @@ const bacaLampiran = (): Record<string, string> => { try { return JSON.parse(loc
 const simpanLampiran = (m: Record<string, string>) => localStorage.setItem(KUNCI_LAMPIRAN, JSON.stringify(m));
 const API = 'https://www.googleapis.com';
 
-export const driveBisa = () => !Capacitor.isNativePlatform();
-export const driveTersedia = () => driveBisa() && !!GOOGLE_CLIENT_ID;
+interface PluginMasukDrive { token(o: { interaktif: boolean }): Promise<{ accessToken: string }> }
+const MasukDrive = registerPlugin<PluginMasukDrive>('MasukDrive');
+const asli = () => Capacitor.isNativePlatform();
+
+export const driveBisa = () => true;
+export const driveTersedia = () => asli() || !!GOOGLE_CLIENT_ID;
 
 /* ---------- Status untuk tampilan ---------- */
 interface S { siap: boolean; sibuk: boolean; pesan: string; tertunda: boolean }
@@ -67,8 +73,9 @@ function muatSkrip(): Promise<void> {
 
 /** Siapkan Google lebih awal, supaya permintaan token bisa langsung saat tombol diketuk. */
 export async function siapkanDrive(): Promise<void> {
+  if (asli()) { set({ siap: true }); return; }
   const id = GOOGLE_CLIENT_ID;
-  if (!driveBisa() || !id) return;
+  if (!id) return;
   try {
     await muatSkrip();
     if (klien?.id !== id) {
@@ -80,7 +87,7 @@ export async function siapkanDrive(): Promise<void> {
           callback: (r) => {
             const w = menunggu; menunggu = [];
             if (r.error || !r.access_token) { w.forEach((x) => x.rej(new Error(pesanGoogle(r.error ?? '')))); return; }
-            localStorage.setItem(KUNCI_TOKEN, JSON.stringify({ t: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 }));
+            simpanToken(r.access_token, r.expires_in ?? 3600);
             w.forEach((x) => x.res(r.access_token!));
           },
           error_callback: (e) => { const w = menunggu; menunggu = []; w.forEach((x) => x.rej(new Error(pesanGoogle(e.type)))); },
@@ -107,9 +114,35 @@ function tokenBerlaku(): string | undefined {
   } catch { return undefined; }
 }
 const buangToken = () => localStorage.removeItem(KUNCI_TOKEN);
+const simpanToken = (t: string, detik: number) => localStorage.setItem(KUNCI_TOKEN, JSON.stringify({ t, exp: Date.now() + detik * 1000 }));
+
+function pesanAsli(e: unknown): string {
+  const kode = (e as { code?: string })?.code ?? '';
+  const isi = e instanceof Error ? e.message : '';
+  if (kode === 'DIBATALKAN' || kode === 'PERLU_IZIN' || kode === 'GOOGLE_16' || kode === 'GOOGLE_12501') return 'Masuk Google dibatalkan.';
+  if (kode === 'GOOGLE_10' || /DEVELOPER_ERROR|10:/.test(isi)) return 'Aplikasi ini belum didaftarkan di Google Cloud (klien Android: id.ider.app + SHA-1). Lihat panduan di README.';
+  if (kode === 'GOOGLE_7') return 'Tidak ada internet. Coba lagi.';
+  return `Google menolak${isi ? ` (${isi})` : ''}.`;
+}
+
+/** APK: token diperbarui diam-diam (tanpa jendela). Bila izin belum pernah diberikan atau dicabut, hasilnya kosong. */
+async function tokenDiam(): Promise<string | undefined> {
+  if (!asli()) return undefined;
+  try {
+    const r = await MasukDrive.token({ interaktif: false });
+    simpanToken(r.accessToken, 50 * 60); // token Google berlaku ±1 jam; diperbarui lebih awal
+    return r.accessToken;
+  } catch { return undefined; }
+}
 
 /** Harus dipanggil langsung dari ketukan (tanpa await sebelumnya), karena membuka jendela Google. */
 function mintaToken(prompt: '' | 'consent'): Promise<string> {
+  if (asli()) {
+    return MasukDrive.token({ interaktif: true }).then(
+      (r) => { simpanToken(r.accessToken, 50 * 60); return r.accessToken; },
+      (e: unknown) => { throw new Error(pesanAsli(e)); },
+    );
+  }
   if (!klien) return Promise.reject(new Error('Google belum siap. Tunggu sebentar lalu coba lagi.'));
   const p = new Promise<string>((res, rej) => menunggu.push({ res, rej }));
   const hint = getSettings().driveEmail || undefined;
@@ -123,7 +156,9 @@ function mintaToken(prompt: '' | 'consent'): Promise<string> {
  */
 export function segarkanTokenDrive(): void {
   const st = getSettings();
-  if (!driveBisa() || !st.driveTerhubung || tokenBerlaku() || !klien) return;
+  if (!st.driveTerhubung || tokenBerlaku()) return;
+  if (asli()) { void tokenDiam().then((t) => { if (t) jadwalkan(3000); }); return; }
+  if (!klien) return;
   mintaToken('').then(() => jadwalkan(3000), () => { /* dibatalkan: tetap tertunda */ });
 }
 
@@ -245,8 +280,9 @@ function jadwalkan(ms: number) {
 }
 
 async function unggahDiam(): Promise<void> {
-  const token = tokenBerlaku();
-  if (!token || sedang || !getSettings().driveTerhubung || !s.tertunda) return;
+  if (sedang || !getSettings().driveTerhubung || !s.tertunda) return;
+  const token = tokenBerlaku() ?? (await tokenDiam()); // APK: diperbarui diam-diam; web: menunggu ketukan
+  if (!token || sedang) return;
   sedang = true;
   set({ sibuk: true, pesan: '' });
   tandaiTertunda(false);
@@ -255,6 +291,7 @@ async function unggahDiam(): Promise<void> {
   } catch (e) {
     tandaiTertunda(true);
     if (!(e instanceof TokenHabis)) set({ pesan: e instanceof Error ? e.message : 'Cadangan gagal' });
+    else if (asli()) jadwalkan(5000); // token ditolak: ambil token baru diam-diam lalu coba lagi
   } finally {
     sedang = false;
     set({ sibuk: false });
@@ -272,13 +309,14 @@ if (driveBisa()) {
 
 /** Dipanggil sekali saat aplikasi dibuka. */
 export function mulaiDrive() {
-  if (!driveBisa() || !getSettings().driveTerhubung) return;
+  if (!getSettings().driveTerhubung) return;
   void siapkanDrive().then(() => { if (s.tertunda) jadwalkan(2000); });
 }
 
 /* ---------- Tindakan dari tombol (harus dari ketukan) ---------- */
 async function denganToken<T>(kerja: (t: string) => Promise<T>, prompt: '' | 'consent' = ''): Promise<T> {
-  const ada = tokenBerlaku();
+  let ada = tokenBerlaku();
+  if (!ada && asli()) ada = await tokenDiam(); // web: jangan ada await sebelum mintaToken (jendela Google butuh ketukan)
   const t = ada ?? (await mintaToken(prompt));
   try {
     return await kerja(t);
@@ -342,7 +380,8 @@ export function pulihkanDariDrive(id: string) {
 
 export function putuskanDrive() {
   const t = tokenBerlaku();
-  if (t) try { gis()?.accounts.oauth2.revoke(t); } catch { /* abaikan */ }
+  if (t && asli()) void fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(t)}`, { method: 'POST' }).catch(() => undefined);
+  else if (t) try { gis()?.accounts.oauth2.revoke(t); } catch { /* abaikan */ }
   buangToken();
   tandaiTertunda(false);
   simpanLampiran({});
