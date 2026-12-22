@@ -24,6 +24,8 @@ export interface Toko {
   kunjunganTerakhir?: number;
   lakuTerakhir?: number;
   returTerakhir?: number;
+  /** Terakhir kali ditandai menolak dititipi; `rencana` disimpan supaya tanda bisa dibatalkan. */
+  menolak?: { waktu: number; rencana?: Rencana };
   stokQty: number;
   stokNilai: number;
   /** Riwayat dari versi sebelum nota, supaya penilaian toko lama tidak hilang. */
@@ -242,6 +244,22 @@ export async function aturRencana(tokoId: number, rencana?: Rencana) {
 async function tutupRencana(tokoId: number, waktu: number) {
   const t = await db.toko.get(tokoId);
   if (t && rencanaTerlaksana(t.rencana, waktu)) await db.toko.update(tokoId, { rencana: undefined });
+}
+
+/**
+ * Tandai (atau batalkan) toko menolak dititipi hari ini. Rencana kunjungan yang sudah tiba dianggap selesai;
+ * piutang, warna, dan penilaian toko tidak berubah.
+ */
+export async function tandaiMenolak(tokoId: number, menolak: boolean, waktu = Date.now()) {
+  await db.transaction('rw', [...tabelNota()], async () => {
+    const t = await db.toko.get(tokoId);
+    if (!t) return;
+    const tutup = menolak && rencanaTerlaksana(t.rencana, waktu);
+    await db.toko.update(tokoId, menolak
+      ? { menolak: { waktu, rencana: tutup ? t.rencana : t.menolak?.rencana }, ...(tutup ? { rencana: undefined } : {}) }
+      : { menolak: undefined, rencana: t.rencana ?? t.menolak?.rencana });
+    await hitungUlangToko(tokoId);
+  });
 }
 
 /** Hitung ulang semua toko, mis. setelah jarak kunjungan standar diubah. */

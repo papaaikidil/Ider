@@ -12,11 +12,11 @@ import { agendaNota, aktivitasHariIni, hariTerlewat, kelompokHari, sisaNota, typ
 import { Dot, Icon, Kosong, Pill } from '../components/ui';
 import { BelumMasukToko } from '../components/Rekaman';
 import { TombolAksiToko } from '../components/NotaToko';
-import { latarHariIni, TandaHariIni } from '../components/TandaHariIni';
+import { gayaHariIni, TandaHariIni } from '../components/TandaHariIni';
 
 /** Toko untuk hari ini: yang dijadwalkan, ditambah yang sudah dikerjakan hari ini (supaya tandanya tetap terlihat). */
 export function tokoJadwalHariIni(semua: Toko[], notas: Nota[], now = Date.now()): Toko[] {
-  const batas = akhirHari(now), sudah = aktivitasHariIni(notas, now);
+  const batas = akhirHari(now), sudah = aktivitasHariIni(notas, now, semua);
   return semua.filter((t) => t.aktif && (sudah.has(t.id!) || (jadwalBerikut(t) ?? Infinity) <= batas));
 }
 
@@ -26,7 +26,7 @@ interface BarisJadwal { t: Toko; jadwal: number; alasan: Alasan[] }
 /** Toko aktif yang dijadwalkan hari ini (termasuk yang terlewat), besok, dan lusa, beserta alasannya. */
 export function jadwalTigaHari(semua: Toko[], notas: Nota[], now = Date.now()): Record<Hari, BarisJadwal[]> {
   const hasil: Record<Hari, BarisJadwal[]> = { hariIni: [], besok: [], lusa: [] };
-  const sudah = aktivitasHariIni(notas, now);
+  const sudah = aktivitasHariIni(notas, now, semua);
   for (const t of semua) {
     if (!t.aktif) continue;
     // toko yang sudah dikerjakan hari ini tetap tampil di "Hari ini" walau jadwal berikutnya sudah bergeser
@@ -70,7 +70,7 @@ export default function Home() {
     const aktif = (semua ?? []).filter((t) => t.aktif);
     const jarak = (t: Toko) => (pos ? jarakMeter(pos, t) : 0);
     const grup = jadwalTigaHari(aktif, notas ?? [], now);
-    const sudah = aktivitasHariIni(notas ?? [], now);
+    const sudah = aktivitasHariIni(notas ?? [], now, aktif);
     for (const k of Object.keys(grup) as Hari[]) grup[k].sort((a, b) => (pos && k === 'hariIni' ? jarak(a.t) - jarak(b.t) : a.jadwal - b.jadwal));
     // yang belum dikerjakan di atas, yang sudah di bawah
     grup.hariIni.sort((a, b) => Number(sudah.has(a.t.id!)) - Number(sudah.has(b.t.id!)));
@@ -186,7 +186,7 @@ export default function Home() {
             </div>
             {tab === 'hariIni' && daftar.length > 0 && (
               <div className="grid grid-cols-2 gap-2">
-                <p className="rounded-xl bg-[#15803D] px-3 py-2 text-[13px] font-extrabold text-white">✓ Sudah dikunjungi: {jmlSudah}</p>
+                <p className="rounded-xl bg-[#334155] px-3 py-2 text-[13px] font-extrabold text-white">✓ Sudah dikunjungi: {jmlSudah}</p>
                 <p className="rounded-xl bg-[#F59E0B] px-3 py-2 text-[13px] font-extrabold text-[#451A03]">Belum dikunjungi: {daftar.length - jmlSudah}</p>
               </div>
             )}
@@ -204,21 +204,21 @@ export default function Home() {
                   const lw = hariTerlewat(b.jadwal, now);
                   const sub = [t.pemilik, tentu(t)].filter(Boolean).join(' · ');
                   const h = tab === 'hariIni' ? sudah.get(t.id!) : undefined;
-                  const hasilHari = h && (h.jenis === 'dititip' ? `Titip barang ${rp(h.titip)}`
+                  const hasilHari = h && (h.menolak ? 'Tidak mau dititipi' : !h.tagihan && !h.uang ? `Titip barang ${rp(h.titip)}`
                     : h.uang > 0 ? `Diterima ${rp(h.uang)}${h.tagihan ? ` dari tagihan ${rp(h.tagihan)}` : ''}`
                       : h.tagihan > 0 ? `Tagihan ${rp(h.tagihan)} · belum dibayar` : 'Belum ada yang laku');
                   return (
                     <div key={t.id} className={i > 0 ? 'border-t border-line2' : ''}>
-                      <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className={`flex w-full items-center gap-3 border-0 px-3.5 py-3 text-left text-ink ${latarHariIni(h)}`}>
+                      <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className={`flex w-full items-center gap-3 border-0 px-3.5 py-3 text-left text-ink bg-transparent`} style={gayaHariIni(h)}>
                         <Dot warna={WARNA[statusToko(t, now)]} />
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <p className="truncate text-[15px] font-bold">{t.nama}</p>
                           <p className="truncate text-[12.5px] text-sub">{hasilHari ?? teksAlasan(b)}</p>
                           {h && b.alasan.length > 0 && <p className="truncate text-[12px] font-bold text-warn-ink">Masih ada: {teksAlasan(b)}</p>}
+                          {tab === 'hariIni' && <TandaHariIni h={h} jadwal />}
                           {(sub || (lw > 0 && !h)) && <p className="truncate text-[12px] text-mute">{lw > 0 && !h && <b className="text-bad-ink">Terlewat {lw} hari · </b>}{sub}</p>}
                         </div>
                         <div className="flex flex-col items-end gap-1">
-                          {tab === 'hariIni' && <TandaHariIni h={h} jadwal />}
                           {!h && perkiraan(t) > 0 && <p className="text-[14px] font-bold">{rp(perkiraan(t))}</p>}
                           <Pill bg={st.bg} fg={st.fg}>{st.teks}</Pill>
                         </div>

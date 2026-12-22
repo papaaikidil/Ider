@@ -174,14 +174,18 @@ export const hariTerlewat = (tanggal: number, now = Date.now()) => (tanggal >= n
 /* ---------- Tanda sudah dikunjungi hari ini ---------- */
 
 export interface HariIniToko {
-  jenis: 'ditagih' | 'dititip'; // ditagih: ada nota ditagih atau uang diterima; dititip: hanya menitip barang
   uang: number; // uang diterima hari ini
   tagihan: number; // tagihan nota yang ditagih hari ini
   titip: number; // nilai barang yang dititip hari ini
+  sisa: number; // sisa bayar pada nota yang ditagih / dibayar hari ini
+  menolak?: boolean; // ditandai menolak dititipi, tanpa ada urusan nota hari itu
 }
 
-/** Toko yang hari ini sudah ditagih / dititipi, dihitung dari nota (membatalkan di nota otomatis menghapus tandanya). */
-export function aktivitasHariIni(notas: Nota[], now = Date.now()): Map<number, HariIniToko> {
+/**
+ * Toko yang hari ini sudah dikunjungi. Dihitung dari nota (membatalkan di nota otomatis menghapus tandanya),
+ * ditambah toko yang hari ini ditandai menolak dititipi.
+ */
+export function aktivitasHariIni(notas: Nota[], now = Date.now(), toko: { id?: number; menolak?: { waktu: number } }[] = []): Map<number, HariIniToko> {
   const awal = new Date(now).setHours(0, 0, 0, 0), akhir = akhirHariIni(now);
   const hari = (w: number | undefined) => w !== undefined && w >= awal && w <= akhir;
   const hasil = new Map<number, HariIniToko>();
@@ -190,11 +194,20 @@ export function aktivitasHariIni(notas: Nota[], now = Date.now()): Map<number, H
     const uang = n.pembayaran.filter((p) => hari(p.waktu)).reduce((a, p) => a + p.jumlah, 0);
     const titip = !n.saldoAwal && hari(n.dibuat) ? nilaiTitip(n) : 0;
     if (!tagih && !uang && !titip) continue;
-    const h = hasil.get(n.tokoId) ?? { jenis: 'dititip' as const, uang: 0, tagihan: 0, titip: 0 };
-    hasil.set(n.tokoId, { jenis: tagih || uang > 0 ? 'ditagih' : h.jenis, uang: h.uang + uang, tagihan: h.tagihan + (tagih ? n.tagihan : 0), titip: h.titip + titip });
+    const h = hasil.get(n.tokoId) ?? { uang: 0, tagihan: 0, titip: 0, sisa: 0 };
+    hasil.set(n.tokoId, { uang: h.uang + uang, tagihan: h.tagihan + (tagih ? n.tagihan : 0), titip: h.titip + titip, sisa: h.sisa + (tagih || uang ? sisaNota(n) : 0) });
+  }
+  for (const t of toko) {
+    if (t.id !== undefined && !hasil.has(t.id) && hari(t.menolak?.waktu)) hasil.set(t.id, { uang: 0, tagihan: 0, titip: 0, sisa: 0, menolak: true });
   }
   return hasil;
 }
+
+export type StatusKunjungan = 'belumBayar' | 'cicil' | 'lunas' | 'menolak';
+
+/** Label toko yang sudah dikunjungi: tanpa uang = belum bayar; ada uang dan masih ada sisa = cicil; tanpa sisa = lunas. */
+export const statusKunjungan = (h: HariIniToko): StatusKunjungan =>
+  h.menolak ? 'menolak' : h.uang <= 0 ? 'belumBayar' : h.sisa > 0 ? 'cicil' : 'lunas';
 
 /* ---------- Pemindahan data versi lama ---------- */
 

@@ -7,13 +7,13 @@ import { useNav } from '../lib/nav';
 import { Dot, Icon, Kosong, Pill } from '../components/ui';
 import { aktivitasHariIni } from '../lib/nota';
 import { tokoJadwalHariIni } from './Home';
-import { latarHariIni, TandaHariIni } from '../components/TandaHariIni';
+import { gayaHariIni, TandaHariIni } from '../components/TandaHariIni';
 
 export default function DaftarToko() {
   const nav = useNav();
   const semua = useLiveQuery(() => db.toko.toArray(), []);
   const notas = useLiveQuery(() => db.nota.toArray(), []);
-  const sudah = aktivitasHariIni(notas ?? []);
+  const sudah = aktivitasHariIni(notas ?? [], Date.now(), semua ?? []);
   const jadwal = new Set(tokoJadwalHariIni(semua ?? [], notas ?? []).map((t) => t.id));
   const [q, setQ] = useState('');
   const [nonaktif, setNonaktif] = useState(false);
@@ -52,14 +52,14 @@ export default function DaftarToko() {
             const h = sudah.get(t.id!);
             return (
               <button key={t.id} type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })}
-                className={`flex w-full items-center gap-3 border-0 px-3.5 py-3 text-left ${latarHariIni(h)} ${i > 0 ? 'border-t border-line2' : ''}`}>
+                className={`flex w-full items-center gap-3 border-0 px-3.5 py-3 text-left bg-transparent ${i > 0 ? 'border-t border-line2' : ''}`} style={gayaHariIni(h)}>
                 <Dot warna={WARNA[statusToko(t)]} />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <p className="truncate text-[15px] font-bold">{t.nama}</p>
                   <p className="truncate text-[12.5px] text-mute">{t.pemilik || 'Pemilik belum diisi'}</p>
+                    <TandaHariIni h={h} jadwal={jadwal.has(t.id)} />
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <TandaHariIni h={h} jadwal={jadwal.has(t.id)} />
                   <p className="text-[13px] font-bold">{t.piutang > 0 ? rp(t.piutang) : '–'}</p>
                   <Pill bg={st.bg} fg={st.fg}>{st.teks}</Pill>
                 </div>

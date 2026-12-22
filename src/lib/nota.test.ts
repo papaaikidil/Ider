@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaNota, bayarNota, gabungJadwal, hariTerlewat, rencanaTerlaksana, hitungTagih, kelompokHari, notaDariDataLama, ringkasToko, sisaNota, statusNota, tanggalTagihNota, type Nota, aktivitasHariIni } from './nota';
+import { agendaNota, bayarNota, gabungJadwal, hariTerlewat, rencanaTerlaksana, hitungTagih, kelompokHari, notaDariDataLama, ringkasToko, sisaNota, statusNota, tanggalTagihNota, type Nota, aktivitasHariIni, statusKunjungan } from './nota';
 import { statusToko, telatHari } from './status';
 import { akhirHari, DAY } from './format';
 
@@ -149,7 +149,14 @@ describe('tanda hari ini', () => {
   const now = new Date('2026-12-22T10:00:00+07:00').getTime(), kemarin = now - 86_400_000;
   const items = [{ produkId: 1, nama: 'A', harga: 10000, titip: 5 }];
   const dasar = { nomor: 'x', items, tagihan: 0, pembayaran: [] };
-  it('membedakan ditagih, dititipi, dan belum', () => {
+  it('menolak dititipin hanya berlaku hari itu dan kalah oleh transaksi nota', () => {
+    const toko = [{ id: 1, menolak: { waktu: now } }, { id: 2, menolak: { waktu: now } }, { id: 3, menolak: { waktu: kemarin } }];
+    const h = aktivitasHariIni([{ ...dasar, tokoId: 2, dibuat: now, status: 'titip' }], now, toko);
+    expect(statusKunjungan(h.get(1)!)).toBe('menolak');
+    expect(statusKunjungan(h.get(2)!)).toBe('belumBayar');
+    expect(h.has(3)).toBe(false);
+  });
+  it('menentukan label: belum bayar, cicil, lunas, belum dikunjungi', () => {
     const h = aktivitasHariIni([
       { ...dasar, tokoId: 1, dibuat: kemarin, status: 'ditagih', ditagih: now, tagihan: 20000, pembayaran: [{ waktu: now, jumlah: 15000, metode: 'tunai' }] },
       { ...dasar, tokoId: 1, dibuat: now, status: 'titip' },
@@ -157,9 +164,10 @@ describe('tanda hari ini', () => {
       { ...dasar, tokoId: 3, dibuat: kemarin, status: 'titip' },
       { ...dasar, tokoId: 4, dibuat: kemarin, status: 'ditagih', ditagih: kemarin, tagihan: 9000, pembayaran: [{ waktu: now, jumlah: 9000, metode: 'tunai' }] },
     ], now);
-    expect(h.get(1)).toEqual({ jenis: 'ditagih', uang: 15000, tagihan: 20000, titip: 50000 });
-    expect(h.get(2)?.jenis).toBe('dititip');
+    expect(h.get(1)).toEqual({ uang: 15000, tagihan: 20000, titip: 50000, sisa: 5000 });
+    expect(statusKunjungan(h.get(1)!)).toBe('cicil');
+    expect(statusKunjungan(h.get(2)!)).toBe('belumBayar');
     expect(h.has(3)).toBe(false);
-    expect(h.get(4)).toMatchObject({ jenis: 'ditagih', uang: 9000, tagihan: 0 });
+    expect(statusKunjungan(h.get(4)!)).toBe('lunas');
   });
 });
