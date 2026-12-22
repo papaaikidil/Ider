@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
 import { rp } from '../lib/format';
-import { kejadianOmset } from '../lib/omset';
+import { kejadianOmset, totalOmset } from '../lib/omset';
 import { ambilFoto } from '../lib/perangkat';
 import { useNav } from '../lib/nav';
 import { setSettings, useSettings } from '../lib/settings';
@@ -56,7 +56,7 @@ export default function Profil() {
   };
 
   const kej = data ? kejadianOmset(data.notas, data) : [];
-  const jumlah = (j: 'jual' | 'masuk') => kej.filter((k) => k.jenis === j).reduce((a, k) => a + k.nilai, 0);
+  const omset = totalOmset(data?.notas ?? [], data);
   const awal = Math.min(...(toko ?? []).map((t) => t.dibuat), ...(data?.notas ?? []).filter((n) => !n.saldoAwal).map((n) => n.dibuat), ...kej.map((k) => k.waktu));
   const aktif = (toko ?? []).filter((t) => t.aktif).length;
   const nonaktif = (toko ?? []).length - aktif;
@@ -78,19 +78,29 @@ export default function Profil() {
         {galat && <p className="text-[12.5px] font-semibold text-bad-ink">{galat}</p>}
       </Kartu>
 
+      <Kartu className="flex items-center justify-between gap-3">
+        <p className="text-[13px] font-semibold text-sub">Toko dihandle</p>
+        <p className="text-right text-[22px] font-extrabold leading-tight">{aktif}<span className="ml-1.5 text-[12px] font-semibold text-mute">{nonaktif ? `aktif · ${nonaktif} nonaktif` : 'toko aktif'}</span></p>
+      </Kartu>
+
+      <button type="button" onClick={() => nav.buka({ n: 'omset' })} className="flex flex-col items-start gap-1 rounded-2xl border border-line bg-card p-4 text-left text-ink">
+        <p className="text-[12.5px] font-semibold text-sub">Omset keseluruhan</p>
+        <p className="text-[26px] font-extrabold">{rp(omset.keseluruhan)}</p>
+        <p className="text-[12px] text-mute">{Number.isFinite(awal) ? `sejak ${new Date(awal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} · ketuk untuk riwayat` : 'belum ada data'}</p>
+      </button>
       <div className="grid grid-cols-2 gap-3">
         <Kartu className="flex flex-col gap-1">
-          <p className="text-[12.5px] font-semibold text-sub">Toko dihandle</p>
-          <p className="text-[24px] font-extrabold">{aktif}</p>
-          <p className="text-[12px] text-mute">{nonaktif ? `${nonaktif} toko nonaktif` : 'toko aktif'}</p>
+          <p className="text-[12.5px] font-semibold text-sub">Sudah tertagih</p>
+          <p className="whitespace-nowrap text-[clamp(15px,4.6vw,19px)] font-extrabold text-ok-ink">{rp(omset.diterima)}</p>
+          <p className="text-[12px] leading-snug text-mute">uang sudah diterima</p>
         </Kartu>
-        <button type="button" onClick={() => nav.buka({ n: 'omset' })} className="flex flex-col items-start gap-1 rounded-2xl border border-line bg-card p-4 text-left text-ink">
-          <p className="text-[12.5px] font-semibold text-sub">Total omset</p>
-          <p className="whitespace-nowrap text-[clamp(16px,5vw,21px)] font-extrabold">{rp(jumlah('jual'))}</p>
-          <p className="text-[12px] text-mute">{Number.isFinite(awal) ? `sejak ${new Date(awal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'belum ada data'}</p>
-        </button>
+        <Kartu className="flex flex-col gap-1">
+          <p className="text-[12.5px] font-semibold text-sub">Belum tertagih</p>
+          <p className="whitespace-nowrap text-[clamp(15px,4.6vw,19px)] font-extrabold text-bad-ink">{rp(omset.belum)}</p>
+          <p className="text-[12px] leading-snug text-mute">sudah laku, belum dibayar</p>
+        </Kartu>
       </div>
-      <p className="px-1 text-[12px] leading-snug text-sub">Omset = nilai barang laku dari semua penagihan. Uang yang sudah diterima: <b className="text-ink">{rp(jumlah('masuk'))}</b>.</p>
+      <p className="px-1 text-[12px] leading-snug text-sub">Barang titipan yang belum dihitung di toko senilai <b className="text-ink">{rp(omset.titipan)}</b>, belum masuk omset.</p>
 
       <Kartu className="flex flex-col [&>*+*]:border-t [&>*+*]:border-line2">
         <Baris label="Nama" nilai={s.nama} contoh="mis. Wildan" onSimpan={(v) => setSettings({ nama: v })} />

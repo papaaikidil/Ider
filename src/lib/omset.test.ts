@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awalPeriode, geserPeriode, kejadianOmset, labelPeriode, rincianToko, ringkasPeriode } from './omset';
+import { awalPeriode, geserPeriode, kejadianOmset, labelPeriode, rincianToko, ringkasPeriode, totalOmset } from './omset';
 import type { Nota } from './nota';
 
 const t = (y: number, m: number, d: number, h = 10) => new Date(y, m - 1, d, h).getTime();
@@ -48,5 +48,15 @@ describe('omset: batas periode (waktu lokal)', () => {
     expect(rincianToko(k, awalPeriode(now, 'hari'), awalPeriode(now, 'hari') + 86_400_000)).toEqual([{ tokoId: 2, jual: 150_000, masuk: 150_000 }, { tokoId: 1, jual: 90_000, masuk: 0 }]);
     expect([labelPeriode(awalPeriode(now, 'hari'), 'hari'), labelPeriode(awalPeriode(now, 'minggu'), 'minggu'), labelPeriode(awalPeriode(now, 'bulan'), 'bulan'), labelPeriode(awalPeriode(t(2026, 12, 30), 'minggu'), 'minggu')])
       .toEqual(['Sel, 22 Des', '21–27 Des', 'Desember 2026', '28 Des – 3 Jan']);
+  });
+});
+
+describe('total omset di Profil', () => {
+  it('keseluruhan = sudah tertagih + belum tertagih; titipan belum ditagih dipisah', () => {
+    const r = totalOmset([
+      ditagih({ pembayaran: [{ waktu: now, jumlah: 40_000, metode: 'tunai' }] }),
+      { ...ditagih({ tokoId: 2 }), status: 'titip', ditagih: undefined, tagihan: 0 },
+    ]);
+    expect(r).toEqual({ keseluruhan: 90_000, diterima: 40_000, belum: 50_000, titipan: 120_000 });
   });
 });

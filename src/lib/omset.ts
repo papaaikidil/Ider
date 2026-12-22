@@ -1,4 +1,4 @@
-import { sisaNota, type Nota } from './nota';
+import { nilaiTitip, sisaNota, type Nota } from './nota';
 
 /*
  * Omset dari nota (dan catatan versi lama), dalam dua ukuran:
@@ -25,6 +25,17 @@ export function kejadianOmset(notas: Nota[], lama: { kunjungan?: KunjunganLama[]
   }
   for (const b of lama.bayar ?? []) if (b.jumlah > 0) k.push({ waktu: b.waktu, jenis: 'masuk', nilai: b.jumlah, tokoId: b.tokoId });
   return k;
+}
+
+/**
+ * Tiga angka omset sejak awal: uang yang sudah diterima, sisa tagihan yang belum dibayar toko,
+ * dan jumlah keduanya. Titipan yang belum ditagih dipisah karena belum jadi omset.
+ */
+export function totalOmset(notas: Nota[], lama: Parameters<typeof kejadianOmset>[1] = {}) {
+  const diterima = kejadianOmset(notas, lama).filter((k) => k.jenis === 'masuk').reduce((a, k) => a + k.nilai, 0);
+  const belum = notas.reduce((a, n) => a + sisaNota(n), 0);
+  const titipan = notas.filter((n) => n.status === 'titip').reduce((a, n) => a + nilaiTitip(n), 0);
+  return { keseluruhan: diterima + belum, diterima, belum, titipan };
 }
 
 /** Awal periode (waktu lokal). Minggu dimulai Senin. */
