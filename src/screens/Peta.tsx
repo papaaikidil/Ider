@@ -6,6 +6,8 @@ import { nomorWa, rp, hariPendek } from '../lib/format';
 import { labelStatus, statusToko, telatHari, WARNA, type Status } from '../lib/status';
 import { useSettings } from '../lib/settings';
 import { tileAktif, useJenisPeta, useKeadaanPeta } from '../lib/peta';
+import { native, type Posisi } from '../lib/perangkat';
+import type { StatusLokasi } from '../lib/posisi';
 import { PesanPeta, TombolJenisPeta } from '../components/PilihPeta';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
@@ -41,7 +43,9 @@ export default function Peta({ pilih }: { pilih?: number }) {
   const [jenis, setJenis] = useJenisPeta();
   const keadaan = useKeadaanPeta(jenis);
   const tl = tileAktif(jenis);
-  const { pos } = usePosisi();
+  const { pos, status: statusLokasi, segarkan: cariLokasi } = usePosisi();
+  const [mintaPusat, setMintaPusat] = useState(false);
+  const diri = useRef<{ titik: L.Marker; lingkar: L.Circle } | null>(null);
   const semua = useLiveQuery(() => db.toko.toArray(), []);
   const [filter, setFilter] = useState<Filter>('hari');
   const [q, setQ] = useState('');
@@ -87,7 +91,6 @@ export default function Peta({ pilih }: { pilih?: number }) {
       mk.on('click', (e) => { L.DomEvent.stopPropagation(e); setSel(t.id); });
       mk.addTo(g);
     }
-    if (pos) L.marker([pos.lat, pos.lng], { interactive: false, icon: L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12], html: '<div style="width:24px;height:24px;border-radius:999px;background:rgba(37,99,235,.18);display:flex;align-items:center;justify-content:center"><span style="width:12px;height:12px;border-radius:999px;background:#2563EB;border:2px solid #fff"></span></div>' }) }).addTo(g);
     const k = `${filter}|${q}|${tampil.map((t) => t.id).join(',')}`;
     if (k !== kunci.current) {
       kunci.current = k;
@@ -96,7 +99,31 @@ export default function Peta({ pilih }: { pilih?: number }) {
       if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 16 });
       else if (pts.length === 1) m.setView(pts[0], 16);
     }
-  }, [tampil, sel, pos, hariIds, filter, q, now, s.accent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tampil, sel, hariIds, filter, q, now, s.accent]);
+
+  // Titik biru "posisi saya" + lingkar ketepatan GPS, diperbarui saat bergerak tanpa menggambar ulang toko
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !pos) return;
+    const ll: L.LatLngTuple = [pos.lat, pos.lng];
+    if (!diri.current) {
+      diri.current = {
+        lingkar: L.circle(ll, { radius: pos.akurasi, interactive: false, color: '#2563EB', weight: 1, opacity: 0.4, fillColor: '#2563EB', fillOpacity: 0.1 }).addTo(m),
+        titik: L.marker(ll, { interactive: false, keyboard: false, zIndexOffset: 2000, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: '<div style="width:26px;height:26px;border-radius:999px;background:rgba(37,99,235,.2);display:flex;align-items:center;justify-content:center"><span style="width:14px;height:14px;border-radius:999px;background:#2563EB;border:3px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.4)"></span></div>' }) }).addTo(m),
+      };
+    } else {
+      diri.current.titik.setLatLng(ll);
+      diri.current.lingkar.setLatLng(ll).setRadius(pos.akurasi);
+    }
+    if (mintaPusat) { m.setView(ll, Math.max(m.getZoom(), 17), { animate: true }); setMintaPusat(false); }
+  }, [pos, mintaPusat]);
+
+  const keLokasiSaya = () => {
+    if (pos && statusLokasi === 'ok' && map.current) { map.current.setView([pos.lat, pos.lng], Math.max(map.current.getZoom(), 17), { animate: true }); return; }
+    setMintaPusat(true);
+    void cariLokasi();
+  };
 
   useEffect(() => {
     const t = aktif.find((x) => x.id === sel);
@@ -134,9 +161,16 @@ export default function Peta({ pilih }: { pilih?: number }) {
           <p className="pointer-events-auto self-start rounded-xl bg-warn-soft px-3 py-2 text-[12px] font-semibold text-warn-ink">Gambar peta belum dipasang. Penanda toko tetap bisa dipakai.</p>
         )}
         {!toko && <PesanPeta keadaan={keadaan} />}
+        {!toko && <PesanLokasi status={statusLokasi} pos={pos} diminta={mintaPusat} cobaLagi={keLokasiSaya} />}
       </div>
-      {tl && !toko && (
-        <div className="pb-safe absolute bottom-4 left-4 z-[500]"><TombolJenisPeta jenis={jenis} onUbah={setJenis} /></div>
+      {!toko && (
+        <div className="pb-safe absolute bottom-4 left-4 z-[500] flex flex-col items-start gap-2">
+          <button type="button" onClick={keLokasiSaya} aria-label="Lokasi saya"
+            className={`flex size-11 items-center justify-center rounded-xl border-0 bg-card shadow-[0_2px_10px_rgba(15,23,42,0.2)] ${statusLokasi === 'ok' ? 'text-[#2563EB]' : 'text-sub'}`}>
+            <Icon n="lokasi" s={22} w={2.2} />
+          </button>
+          {tl && <TombolJenisPeta jenis={jenis} onUbah={setJenis} />}
+        </div>
       )}
 
       {toko && <Sheet toko={toko} hariIni={hariIds.has(toko.id)} tutup={() => setSel(undefined)} />}
@@ -186,5 +220,24 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
     </section>
     {rencana && <LembarRencana toko={t} tutup={() => setRencana(false)} />}
     </>
+  );
+}
+
+/** Pesan bila titik lokasi sales tidak bisa ditampilkan, dengan cara memperbaikinya. */
+function PesanLokasi({ status, pos, diminta, cobaLagi }: { status: StatusLokasi; pos: Posisi | null; diminta: boolean; cobaLagi: () => void }) {
+  let teks = '';
+  if (status === 'ditolak') teks = native() ? 'Izin lokasi untuk Ider belum diberikan. Buka Setelan HP → Aplikasi → Ider → Izin → Lokasi → Izinkan.' : 'Izin lokasi untuk situs ini ditolak. Ketuk ikon di sebelah alamat situs di Chrome → Izin → Lokasi → Izinkan.';
+  else if (status === 'mati') teks = 'Lokasi (GPS) HP sedang mati. Nyalakan Lokasi dari panel atas HP.';
+  else if (status === 'galat') teks = 'Lokasi belum didapat. Coba di tempat terbuka.';
+  else if (status === 'mencari' && (diminta || !pos)) teks = 'Mencari lokasi Anda…';
+  else if (pos && pos.akurasi > 500) teks = `Lokasi kurang tepat (±${pos.akurasi >= 1000 ? `${(pos.akurasi / 1000).toFixed(1)} km` : `${Math.round(pos.akurasi)} m`}). Izinkan "Lokasi akurat" untuk Ider dan nyalakan GPS.`;
+  if (!teks) return null;
+  const tombol = status !== 'mencari' && status !== 'ok';
+  return (
+    <div role="status" className="pointer-events-auto flex items-center gap-2 self-start rounded-xl bg-card/95 px-3 py-2 text-[12.5px] leading-snug text-ink shadow-[0_2px_8px_rgba(15,23,42,0.12)]">
+      <span className={status === 'ditolak' || status === 'mati' ? 'text-bad-ink' : 'text-[#2563EB]'}><Icon n="lokasi" s={16} /></span>
+      <span className="min-w-0">{teks}</span>
+      {tombol && <button type="button" onClick={cobaLagi} className="h-8 flex-none rounded-lg border-0 bg-accent px-2.5 text-[12px] font-bold text-white">Coba lagi</button>}
+    </div>
   );
 }
