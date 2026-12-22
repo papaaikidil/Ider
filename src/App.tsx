@@ -15,7 +15,8 @@ import { pulihkanStatusRekam } from './lib/rekamStatus';
 import Home from './screens/Home';
 import Peta from './screens/Peta';
 import DaftarToko from './screens/DaftarToko';
-import Akun from './screens/Akun';
+import Profil from './screens/Profil';
+import Pengaturan from './screens/Pengaturan';
 import TitipBarang from './screens/TitipBarang';
 import TagihNota from './screens/TagihNota';
 import Nota from './screens/Nota';
@@ -25,7 +26,7 @@ import RingkasanToko from './screens/RingkasanToko';
 import Omset from './screens/Omset';
 import DetailToko from './screens/DetailToko';
 
-const TABS: Tab[] = ['home', 'peta', 'toko', 'akun'];
+const TABS: Tab[] = ['home', 'peta', 'toko', 'akun', 'atur'];
 const isTab = (l: Layar): l is Extract<Layar, { n: Tab }> => (TABS as string[]).includes(l.n);
 
 /** Mundur satu layar. Nota yang baru disimpan juga menutup nota yang sama di bawahnya,
@@ -110,7 +111,8 @@ export default function App() {
     case 'home': isi = <Home />; break;
     case 'peta': isi = <Peta key={layar.pilih ?? 'peta'} pilih={layar.pilih} />; break;
     case 'toko': isi = <DaftarToko />; break;
-    case 'akun': isi = <Akun />; break;
+    case 'akun': isi = <Profil />; break;
+    case 'atur': isi = <Pengaturan />; break;
     case 'titip': isi = <TitipBarang key={`${layar.tokoId}-${layar.notaId ?? 'baru'}`} tokoId={layar.tokoId} notaId={layar.notaId} />; break;
     case 'tagih': isi = <TagihNota key={layar.notaId} notaId={layar.notaId} />; break;
     case 'nota': isi = <Nota key={`${layar.notaId}-${layar.baru ? 1 : 0}`} notaId={layar.notaId} baru={layar.baru} />; break;
@@ -135,7 +137,7 @@ export default function App() {
           <PitaRekam />
           <div className="relative min-h-0 flex-1">
             <main className={`h-full ${scroll ? 'overflow-y-auto' : 'overflow-hidden'}`}>{isi}</main>
-            {isTab(layar) && layar.n !== 'akun' && <TombolTambah />}
+            {isTab(layar) && layar.n !== 'akun' && layar.n !== 'atur' && <TombolTambah />}
           </div>
           {isTab(layar) && <BottomNav />}
           <PilihToko />

@@ -20,7 +20,7 @@ Spesifikasi lengkap ada di Project "app sales lapangan" (`spesifikasi-aplikasi-s
 
 Setiap push ke `main` membangun dan memasang web app ke GitHub Pages (`.github/workflows/pages.yml`). Aktifkan sekali: repo Settings → Pages → Source: **GitHub Actions**. Alamatnya `https://<akun>.github.io/Ider/`.
 
-Di HP, buka alamat itu di Chrome lalu menu ⋮ → **Pasang aplikasi** / **Tambahkan ke layar utama**. Setelah dibuka sekali, aplikasi jalan tanpa sinyal. Data tersimpan di browser HP itu (IndexedDB), jadi **buat cadangan rutin** di menu Akun.
+Di HP, buka alamat itu di Chrome lalu menu ⋮ → **Pasang aplikasi** / **Tambahkan ke layar utama**. Setelah dibuka sekali, aplikasi jalan tanpa sinyal. Data tersimpan di browser HP itu (IndexedDB), jadi **buat cadangan rutin** di menu Pengaturan.
 
 ## Menjalankan di komputer
 
@@ -104,7 +104,7 @@ Atur sekali (sekitar 10 menit, bisa dari HP tapi lebih nyaman di komputer):
 5. **Data access → Add or remove scopes**: centang `.../auth/drive.file`, **Update**, **Save**.
 6. **Clients → Create client**: jenis **Web application**, nama bebas. Di **Authorized JavaScript origins** isi `https://papaaikidil.github.io` (tanpa `/Ider/`, tanpa garis miring di akhir). Untuk uji di komputer tambahkan `http://localhost:5173`. **Create**, lalu salin **Client ID** (berakhiran `.apps.googleusercontent.com`).
 7. Tanam Client ID di `src/config.ts` (`GOOGLE_CLIENT_ID`), lalu push.
-8. Di Ider → Akun → Cadangan data, ketuk **Hubungkan Google Drive**, pilih akun, lalu izinkan. Karena aplikasi masih status Testing, Google menampilkan peringatan "belum diverifikasi": pilih **Lanjutkan**.
+8. Di Ider → Pengaturan → Cadangan data, ketuk **Hubungkan Google Drive**, pilih akun, lalu izinkan. Karena aplikasi masih status Testing, Google menampilkan peringatan "belum diverifikasi": pilih **Lanjutkan**.
 
 Client ID bukan rahasia, aman disimpan di repo.
 
@@ -136,6 +136,10 @@ Label nota (`statusNota` di `src/lib/nota.ts`): Belum ditagih, Lunas, Dicicil, B
 ### Tanda sudah/belum hari ini
 
 Di Beranda (tab Hari ini), daftar Toko, ringkasan, dan Peta: hijau **✓ Sudah ditagih** (nota ditagih atau uang diterima hari ini) / **✓ Sudah dititipi** (hanya titip barang), jingga **Belum** untuk toko jadwal hari ini yang belum dikerjakan. Toko yang sudah dikerjakan tetap tampil di "Hari ini" sampai tengah malam, di bawah yang belum. Dihitung dari nota (`aktivitasHariIni`), jadi membatalkan penagihan juga menghapus tandanya.
+
+## Menu bawah
+
+Hari ini, Peta, Toko, **Profil** (foto, nama, no. HP, alamat, jumlah toko aktif, total omset sejak awal), **Pengaturan** (nama usaha, jarak kunjungan, warna, tampilan, produk, cadangan). Data profil ikut dalam cadangan.
 
 ## Omset
 

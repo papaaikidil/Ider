@@ -5,6 +5,8 @@ export interface Settings {
   usaha: string; // nama usaha di nota
   hp: string; // no. HP di nota
   siklus: number; // hari antar kunjungan
+  alamat: string; // alamat sales (profil)
+  fotoProfil: string; // data URL, '' = belum ada
   accent: string;
   tema: 'sistem' | 'terang' | 'gelap';
   sudahSambut: boolean; // layar sambutan sudah dilewati
@@ -19,7 +21,7 @@ export interface Settings {
 import { AKSEN_BAWAAN } from './warna';
 
 const DEFAULTS: Settings = {
-  nama: '', usaha: '', hp: '', siklus: 14, accent: AKSEN_BAWAAN,
+  nama: '', usaha: '', hp: '', alamat: '', fotoProfil: '', siklus: 14, accent: AKSEN_BAWAAN,
   tema: 'sistem', sudahSambut: false,
   driveTerhubung: false, driveEmail: '',
 };

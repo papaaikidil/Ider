@@ -35,7 +35,7 @@ export default function Sambutan() {
       <div className="mt-auto flex flex-col gap-2">
         <TombolUtama disabled={sibuk} onClick={() => mulai(false)}>Mulai dari kosong</TombolUtama>
         <TombolKedua disabled={sibuk} onClick={() => mulai(true)}>Coba dulu dengan data contoh</TombolKedua>
-        <p className="px-2 text-center text-[12px] leading-snug text-mute">Data contoh bisa dihapus kapan saja lewat menu Akun. Pengaturan lain juga ada di sana.</p>
+        <p className="px-2 text-center text-[12px] leading-snug text-mute">Data contoh bisa dihapus kapan saja lewat menu Pengaturan.</p>
       </div>
     </div>
   );

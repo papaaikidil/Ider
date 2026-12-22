@@ -113,9 +113,9 @@ export default function Home() {
             <p className="text-[13px] font-semibold text-sub">{hariPanjang(now)}</p>
             <h1 className="text-[24px] font-extrabold tracking-[-0.02em]">{sapaan(now)}{s.nama ? `, ${s.nama}` : ''}</h1>
           </div>
-          <div aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-accent-soft text-[16px] font-extrabold text-accent">{(s.nama || 'I')[0].toUpperCase()}</div>
+          <button type="button" aria-label="Buka profil" onClick={() => nav.tab('akun')} className="flex size-11 flex-none items-center justify-center overflow-hidden rounded-full border-0 bg-accent-soft p-0 text-[16px] font-extrabold text-accent">{s.fotoProfil ? <img src={s.fotoProfil} alt="" className="size-full object-cover" /> : (s.nama || 'I')[0].toUpperCase()}</button>
         </div>
-        <button type="button" onClick={() => { if (viaDrive && drv.tertunda && !drv.sibuk) void cadangkanKeDriveSekarang(); else nav.tab('akun'); }}
+        <button type="button" onClick={() => { if (viaDrive && drv.tertunda && !drv.sibuk) void cadangkanKeDriveSekarang(); else nav.tab('atur'); }}
           className={`inline-flex items-center gap-1.5 self-start rounded-full border bg-card px-2.5 py-1.5 text-[12px] font-semibold text-sub ${cadAman ? 'border-line' : 'border-warn-line'}`}>
           <span className={cadAman ? 'text-ok-ink' : 'text-warn-ink'}><Icon n="cloud" /></span>
           <span>{cadangan}</span>
@@ -125,7 +125,7 @@ export default function Home() {
       <BelumMasukToko />
 
       {semua && semua.filter((t) => t.aktif).length === 0 ? (
-        <Kosong judul="Belum ada toko" isi="Mulai dengan memotret toko pertama. Lokasinya tercatat otomatis. Isi juga daftar produk di menu Akun.">
+        <Kosong judul="Belum ada toko" isi="Mulai dengan memotret toko pertama. Lokasinya tercatat otomatis. Isi juga daftar produk di menu Pengaturan.">
           <button type="button" onClick={() => nav.buka({ n: 'tokoBaru' })} className="h-12 rounded-xl border-0 bg-accent text-[14px] font-bold text-white">Foto toko pertama</button>
           <button type="button" onClick={() => void isiDataContoh(pos ?? { lat: -8.0654, lng: 111.9025 })} className="h-12 rounded-xl border border-edge bg-card text-[14px] font-bold">Isi data contoh untuk mencoba</button>
         </Kosong>
@@ -195,7 +195,7 @@ export default function Home() {
               <div className="rounded-2xl border border-line bg-card p-4 text-[13.5px] text-sub">
                 {tab === 'hariIni' ? 'Tidak ada toko yang dijadwalkan hari ini.' : `Belum ada toko yang dijadwalkan ${LABEL_HARI[tab].toLowerCase()} (${hariPendek(akhirHari(now + (tab === 'besok' ? 1 : 2) * DAY))}).`}
                 {' '}Jadwal dibuat dari tanggal tagih di nota titip, jatuh tempo bayar, atau tombol <b>Jadwalkan kunjungan</b> di halaman toko.
-                {nProduk === 0 && <span className="mt-2 block font-semibold text-warn-ink">Daftar produk masih kosong. Isi dulu di menu Akun.</span>}
+                {nProduk === 0 && <span className="mt-2 block font-semibold text-warn-ink">Daftar produk masih kosong. Isi dulu di menu Pengaturan.</span>}
               </div>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-line bg-card">

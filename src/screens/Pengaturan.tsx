@@ -21,7 +21,7 @@ function namaCadangan(n: string): string {
   return m[4] ? `${tgl} · sebelum pulih ${m[4]}.${m[5]}` : tgl;
 }
 
-export default function Akun() {
+export default function Pengaturan() {
   const s = useSettings();
   const { pos } = usePosisi();
   const produk = useLiveQuery(() => db.produk.toArray(), []);
@@ -52,12 +52,10 @@ export default function Akun() {
 
   return (
     <div className="flex flex-col gap-3 px-4 pb-6 pt-4">
-      <header className="pt-safe"><h1 className="text-[24px] font-extrabold tracking-[-0.02em]">Akun</h1></header>
+      <header className="pt-safe"><h1 className="text-[24px] font-extrabold tracking-[-0.02em]">Pengaturan</h1></header>
 
-      <Bagian judul="Profil & nota">
-        <Field label="Nama kamu"><input className={inputCls} value={s.nama} onChange={(e) => setSettings({ nama: e.target.value })} placeholder="mis. Wildan" /></Field>
+      <Bagian judul="Nota & kunjungan" cat="Nama dan nomor HP di nota diambil dari menu Profil.">
         <Field label="Nama usaha (tampil di nota)"><input className={inputCls} value={s.usaha} onChange={(e) => setSettings({ usaha: e.target.value })} /></Field>
-        <Field label="No. HP (tampil di nota)"><input type="tel" className={inputCls} value={s.hp} onChange={(e) => setSettings({ hp: e.target.value })} /></Field>
         <Field label="Jarak kunjungan standar (hari)"><input inputMode="numeric" className={inputCls} value={String(s.siklus)} onChange={(e) => setSettings({ siklus: Math.max(1, parseInt(e.target.value.replace(/\D/g, ''), 10) || 1) })} onBlur={() => void hitungUlangSemua()} /></Field>
       </Bagian>
 
@@ -110,7 +108,7 @@ export default function Akun() {
         <TombolKedua disabled={!baru.nama.trim() || !baru.harga} onClick={() => { void db.produk.add({ nama: baru.nama.trim(), harga: parseInt(baru.harga, 10), aktif: true }); setBaru({ nama: '', harga: '' }); }}>Tambah produk</TombolKedua>
       </Bagian>
 
-      <Bagian judul="Cadangan data" cat="Semua data ikut: toko, foto, kunjungan, catatan, dan rekaman.">
+      <Bagian judul="Cadangan data" cat="Semua data ikut: profil, toko, foto, kunjungan, catatan, dan rekaman.">
         <p className="text-[13px] text-sub">{s.lastBackup ? `Terakhir: ${new Date(s.lastBackup).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Belum pernah dicadangkan.'} · {nToko ?? 0} toko</p>
 
         {driveBisa() ? (

@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import { akhirHari, DAY, nomorNota } from './format';
 import type { ItemHitung, ModeBayar } from './hitung';
 import { bayarNota, gabungJadwal, hitungTagih, notaDariDataLama, rencanaTerlaksana, ringkasToko, type ItemNota, type Nota, type Rencana } from './nota';
-import { getSettings } from './settings';
+import { getSettings, setSettings } from './settings';
 
 export interface Toko {
   id?: number;
@@ -486,11 +486,18 @@ export async function ekspor(lampiranDrive?: Record<string, string>): Promise<st
   }));
   return JSON.stringify({
     app: 'ider', versi: 3, waktu: Date.now(),
+    profil: profilCadangan(),
     toko, rekaman, produk: await db.produk.toArray(), stok: await db.stok.toArray(), kunjungan: await db.kunjungan.toArray(),
     catatan: await db.catatan.toArray(),
     bayar: await db.bayar.toArray(),
     nota: await db.nota.toArray(),
   });
+}
+
+/** Data profil dan nota yang ikut dicadangkan (disimpan di pengaturan, bukan di database). */
+function profilCadangan() {
+  const { nama, usaha, hp, alamat, fotoProfil, siklus } = getSettings();
+  return { nama, usaha, hp, alamat, fotoProfil, siklus };
 }
 
 /** Pulihkan dari cadangan. ambil dipakai untuk mengunduh foto/rekaman yang disimpan terpisah di Drive. */
@@ -509,6 +516,8 @@ export async function impor(json: string, ambil?: (idBerkas: string) => Promise<
       return audio ? { ...r, audio } : undefined; // rekaman yang berkasnya hilang dilewati
     }),
   )).filter((r): r is Rekaman => !!r);
+  // profil dipulihkan hanya untuk isian yang tidak kosong; cadangan lama tidak punya profil
+  if (d.profil) setSettings(Object.fromEntries(Object.entries(d.profil as Record<string, unknown>).filter(([, v]) => !!v)));
   sedangImpor = true;
   try {
     // Cadangan dari sebelum versi nota: stok dan piutang dipindah menjadi nota.

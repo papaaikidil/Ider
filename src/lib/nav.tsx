@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export type Tab = 'home' | 'peta' | 'toko' | 'akun';
+export type Tab = 'home' | 'peta' | 'toko' | 'akun' | 'atur';
 
 export type Layar =
   | { n: Tab; pilih?: number }

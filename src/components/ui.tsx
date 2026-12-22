@@ -9,6 +9,7 @@ const P: Record<string, ReactNode> = {
   calendar: (<><rect x="3" y="4" width="18" height="17" rx="3" /><path d="M8 2v4M16 2v4M3 10h18" /></>),
   store: (<><path d="M4 10v10h16V10" /><path d="M3 4h18l-1.5 6H4.5L3 4z" /><path d="M10 20v-5h4v5" /></>),
   user: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>),
+  atur: (<><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.500v3M2.5 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100" /><circle cx="12" cy="12" r="6.6" /></>),
   alert: (<><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.5" /></>),
   info: (<><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5v.5" /></>),
   next: <path d="m9 6 6 6-6 6" />,
@@ -132,10 +133,11 @@ export function BottomNav() {
     { t: 'home', label: 'Hari ini', ic: 'calendar' },
     { t: 'peta', label: 'Peta', ic: 'map' },
     { t: 'toko', label: 'Toko', ic: 'store' },
-    { t: 'akun', label: 'Akun', ic: 'user' },
+    { t: 'akun', label: 'Profil', ic: 'user' },
+    { t: 'atur', label: 'Pengaturan', ic: 'atur' },
   ] as const;
   return (
-    <nav aria-label="Menu utama" className="pb-safe grid flex-none grid-cols-4 border-t border-line bg-card">
+    <nav aria-label="Menu utama" className="pb-safe grid flex-none grid-cols-5 border-t border-line bg-card">
       {tabs.map((x) => (
         <button key={x.t} type="button" aria-current={aktif === x.t ? 'page' : undefined} onClick={() => nav.tab(x.t)}
           className={`flex h-[72px] flex-col items-center justify-center gap-1 border-0 bg-transparent text-[11.5px] ${aktif === x.t ? 'font-bold text-accent' : 'font-semibold text-mute'}`}>

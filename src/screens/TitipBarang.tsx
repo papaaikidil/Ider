@@ -62,7 +62,7 @@ export default function TitipBarang({ tokoId, notaId }: { tokoId: number; notaId
           <Icon n="info" s={18} className="mt-px flex-none text-accent" />
           <span>Isi jumlah barang yang <b>ditinggal di toko</b> dan kapan datang menagih. Belum ada tagihan. Nanti saat datang, buka nota ini lalu ketuk <b>Tagih</b>.</span>
         </p>
-        {daftar.length === 0 && <Kosong judul="Daftar produk kosong" isi="Tambahkan produk dan harganya dulu di menu Akun." />}
+        {daftar.length === 0 && <Kosong judul="Daftar produk kosong" isi="Tambahkan produk dan harganya dulu di menu Pengaturan." />}
         {daftar.map((p) => (
           <div key={p.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3.5">
             <div className="min-w-0">
