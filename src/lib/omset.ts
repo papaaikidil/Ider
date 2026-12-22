@@ -20,14 +20,16 @@ export function kejadianOmset(notas: Nota[]): Kejadian[] {
 }
 
 /**
- * Tiga angka omset sejak awal: uang yang sudah diterima, sisa tagihan yang belum dibayar toko,
- * dan jumlah keduanya. Titipan yang belum ditagih dipisah karena belum jadi omset.
+ * Tiga angka omset sejak awal (aturan pemilik): uang yang sudah diterima; yang belum tertagih,
+ * yaitu seluruh nilai barang yang masih di toko (laku atau belum) ditambah sisa tagihan yang belum
+ * dibayar; dan jumlah keduanya.
  */
 export function totalOmset(notas: Nota[]) {
   const diterima = kejadianOmset(notas).filter((k) => k.jenis === 'masuk').reduce((a, k) => a + k.nilai, 0);
-  const belum = notas.reduce((a, n) => a + sisaNota(n), 0);
+  const piutang = notas.reduce((a, n) => a + sisaNota(n), 0);
   const titipan = notas.filter((n) => n.status === 'titip').reduce((a, n) => a + nilaiTitip(n), 0);
-  return { keseluruhan: diterima + belum, diterima, belum, titipan };
+  const belum = titipan + piutang;
+  return { keseluruhan: diterima + belum, diterima, belum, titipan, piutang };
 }
 
 /** Awal periode (waktu lokal). Minggu dimulai Senin. */

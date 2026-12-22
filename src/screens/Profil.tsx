@@ -86,7 +86,7 @@ export default function Profil() {
       <button type="button" onClick={() => nav.buka({ n: 'omset' })} className="flex flex-col items-start gap-1 rounded-2xl border border-line bg-card p-4 text-left text-ink">
         <p className="text-[12.5px] font-semibold text-sub">Omset keseluruhan</p>
         <p className="text-[26px] font-extrabold">{rp(omset.keseluruhan)}</p>
-        <p className="text-[12px] text-mute">{Number.isFinite(awal) ? `sejak ${new Date(awal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} · ketuk untuk riwayat` : 'belum ada data'}</p>
+        <p className="text-[12px] text-mute">{Number.isFinite(awal) ? `sejak ${new Date(awal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} · ketuk untuk riwayat penjualan` : 'belum ada data'}</p>
       </button>
       <div className="grid grid-cols-2 gap-3">
         <Kartu className="flex flex-col gap-1">
@@ -97,10 +97,10 @@ export default function Profil() {
         <Kartu className="flex flex-col gap-1">
           <p className="text-[12.5px] font-semibold text-sub">Belum tertagih</p>
           <p className="whitespace-nowrap text-[clamp(15px,4.6vw,19px)] font-extrabold text-bad-ink">{rp(omset.belum)}</p>
-          <p className="text-[12px] leading-snug text-mute">sudah laku, belum dibayar</p>
+          <p className="text-[12px] leading-snug text-mute">barang di toko + sisa bayar</p>
         </Kartu>
       </div>
-      <p className="px-1 text-[12px] leading-snug text-sub">Barang titipan yang belum dihitung di toko senilai <b className="text-ink">{rp(omset.titipan)}</b>, belum masuk omset.</p>
+      <p className="px-1 text-[12px] leading-snug text-sub">Belum tertagih = barang di toko <b className="whitespace-nowrap text-ink">{rp(omset.titipan)}</b> (laku maupun belum) + sisa tagihan <b className="whitespace-nowrap text-ink">{rp(omset.piutang)}</b>. Barang yang tidak laku bisa kembali, jadi angka ini belum pasti jadi uang.</p>
 
       <Kartu className="flex flex-col [&>*+*]:border-t [&>*+*]:border-line2">
         <Baris label="Nama" nilai={s.nama} contoh="mis. Wildan" onSimpan={(v) => setSettings({ nama: v })} />

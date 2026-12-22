@@ -47,11 +47,11 @@ describe('omset: batas periode (waktu lokal)', () => {
 });
 
 describe('total omset di Profil', () => {
-  it('keseluruhan = sudah tertagih + belum tertagih; titipan belum ditagih dipisah', () => {
+  it('belum tertagih = semua barang di toko + sisa tagihan; keseluruhan = sudah + belum', () => {
     const r = totalOmset([
       ditagih({ pembayaran: [{ waktu: now, jumlah: 40_000, metode: 'tunai' }] }),
       { ...ditagih({ tokoId: 2 }), status: 'titip', ditagih: undefined, tagihan: 0 },
     ]);
-    expect(r).toEqual({ keseluruhan: 90_000, diterima: 40_000, belum: 50_000, titipan: 120_000 });
+    expect(r).toEqual({ keseluruhan: 210_000, diterima: 40_000, belum: 170_000, titipan: 120_000, piutang: 50_000 });
   });
 });
