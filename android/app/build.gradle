@@ -7,8 +7,9 @@ android {
         applicationId "id.ider.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // nomor versi naik otomatis di GitHub Actions, supaya APK baru bisa dipasang di atas yang lama
+        versionCode((System.getenv("IDER_VERSION_CODE") ?: "1").toInteger())
+        versionName "0.4." + (System.getenv("IDER_VERSION_CODE") ?: "0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +17,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        // kunci tanda tangan tetap (dari secret IDER_KUNCI di GitHub); tanpa kunci ini APK tidak bisa diperbarui tanpa menghapus data
+        release {
+            if (System.getenv("IDER_KEYSTORE")) {
+                storeFile file(System.getenv("IDER_KEYSTORE"))
+                storeType "pkcs12"
+                storePassword System.getenv("IDER_KEY_PASSWORD")
+                keyAlias "ider"
+                keyPassword System.getenv("IDER_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("IDER_KEYSTORE")) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

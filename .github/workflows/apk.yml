@@ -3,6 +3,9 @@ name: Build APK
 on:
   workflow_dispatch: # dijalankan manual: tab Actions → Build APK → Run workflow
 
+permissions:
+  contents: write # untuk menerbitkan APK di halaman Releases
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -22,11 +25,47 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx cap sync android
-      - name: Build APK debug
+
+      # Secret IDER_KUNCI berisi "SANDI:KEYSTORE_BASE64". Bila belum dipasang, dibuat APK uji coba (debug) seperti sebelumnya.
+      - name: Siapkan kunci tanda tangan
+        id: kunci
+        env:
+          IDER_KUNCI: ${{ secrets.IDER_KUNCI }}
+        run: |
+          if [ -n "$IDER_KUNCI" ]; then
+            SANDI="${IDER_KUNCI%%:*}"
+            echo "::add-mask::$SANDI"
+            printf '%s' "${IDER_KUNCI#*:}" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/ider.keystore"
+            echo "IDER_KEYSTORE=$RUNNER_TEMP/ider.keystore" >> "$GITHUB_ENV"
+            echo "IDER_KEY_PASSWORD=$SANDI" >> "$GITHUB_ENV"
+            echo "ada=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "Secret IDER_KUNCI belum ada: membuat APK uji coba (debug)."
+          fi
+
+      - name: Build APK
         working-directory: android
-        # coba ulang sekali bila unduhan pustaka gagal sementara
-        run: ./gradlew assembleDebug --no-daemon || (sleep 90 && ./gradlew assembleDebug --no-daemon)
+        env:
+          IDER_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          TUGAS=assembleDebug
+          if [ "${{ steps.kunci.outputs.ada }}" = "1" ]; then TUGAS=assembleRelease; fi
+          # coba ulang sekali bila unduhan pustaka gagal sementara
+          ./gradlew $TUGAS --no-daemon || (sleep 90 && ./gradlew $TUGAS --no-daemon)
+
+      - name: Terbitkan di Releases (link unduh langsung)
+        if: steps.kunci.outputs.ada == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Ider.apk
+          V="0.4.${{ github.run_number }}"
+          gh release create "v$V" Ider.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+            --title "Ider $V" \
+            --notes "Pasang langsung di atas versi sebelumnya; data tetap aman. Unduh: https://github.com/${{ github.repository }}/releases/latest/download/Ider.apk"
+
       - uses: actions/upload-artifact@v4
+        if: steps.kunci.outputs.ada != '1'
         with:
           name: ider-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
