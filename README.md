@@ -46,7 +46,7 @@ Secara lokal: `npm run sync` lalu buka folder `android/` di Android Studio.
 
 ## Peta
 
-Peta dasar dari MapTiler (kunci di `src/config.ts`). Kunci itu terlihat oleh siapa pun yang membuka situs, jadi wajib dibatasi di cloud.maptiler.com → API keys → **Allowed HTTP origins**: `papaaikidil.github.io`, ditambah `localhost` bila APK dipakai (APK membuka peta dari alamat itu).
+Peta dasar dari MapTiler (kunci di `src/config.ts`). Tombol **Satelit/Peta** di kiri bawah layar Peta (dan di peta kecil Tambah toko) mengganti ke foto udara + nama jalan (`hybrid-v4`; bila tidak tersedia dicoba format/id lain). Pilihan diingat di HP. Aplikasi memeriksa satu tile percobaan: bila kunci ditolak (403) gambar "Invalid key" tidak ditampilkan, diganti pesan yang menjelaskan cara memperbaikinya. Kunci itu terlihat oleh siapa pun yang membuka situs, jadi wajib dibatasi di cloud.maptiler.com → API keys → **Allowed HTTP origins**: `papaaikidil.github.io`, ditambah `localhost` bila APK dipakai (APK membuka peta dari alamat itu).
 
 Server tile resmi OpenStreetMap (`tile.openstreetmap.org`) tidak boleh dipakai untuk aplikasi seperti ini. Paket gratis MapTiler hanya untuk pemakaian non-komersial; kalau Ider dijual, perlu paket berbayar.
 

@@ -5,7 +5,8 @@ import { db, jadwalBerikut, type Toko } from '../lib/db';
 import { nomorWa, rp, hariPendek } from '../lib/format';
 import { labelStatus, statusToko, telatHari, WARNA, type Status } from '../lib/status';
 import { useSettings } from '../lib/settings';
-import { tileAktif } from '../lib/peta';
+import { tileAktif, useJenisPeta, useKeadaanPeta } from '../lib/peta';
+import { PesanPeta, TombolJenisPeta } from '../components/PilihPeta';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { Icon, Pill, useBlobUrl } from '../components/ui';
@@ -37,7 +38,9 @@ type Filter = 'hari' | 'lewat' | 'semua';
 
 export default function Peta({ pilih }: { pilih?: number }) {
   const s = useSettings();
-  const tl = tileAktif();
+  const [jenis, setJenis] = useJenisPeta();
+  const keadaan = useKeadaanPeta(jenis);
+  const tl = tileAktif(jenis);
   const { pos } = usePosisi();
   const semua = useLiveQuery(() => db.toko.toArray(), []);
   const [filter, setFilter] = useState<Filter>('hari');
@@ -71,8 +74,9 @@ export default function Peta({ pilih }: { pilih?: number }) {
 
   useEffect(() => {
     tile.current?.remove(); tile.current = null;
-    if (map.current && tl) tile.current = L.tileLayer(tl.url, { maxZoom: 19, attribution: tl.attr }).addTo(map.current);
-  }, [tl?.url, tl?.attr]);
+    // kunci ditolak: jangan tampilkan gambar "Invalid key", cukup latar polos + penanda toko
+    if (map.current && tl && keadaan !== 'ditolak' && keadaan !== 'cek') tile.current = L.tileLayer(tl.url, { maxZoom: 19, attribution: tl.attr }).addTo(map.current);
+  }, [tl?.url, tl?.attr, keadaan]);
 
   useEffect(() => {
     const g = lapis.current, m = map.current;
@@ -129,7 +133,11 @@ export default function Peta({ pilih }: { pilih?: number }) {
         {!tl && !toko && (
           <p className="pointer-events-auto self-start rounded-xl bg-warn-soft px-3 py-2 text-[12px] font-semibold text-warn-ink">Gambar peta belum dipasang. Penanda toko tetap bisa dipakai.</p>
         )}
+        {!toko && <PesanPeta keadaan={keadaan} />}
       </div>
+      {tl && !toko && (
+        <div className="pb-safe absolute bottom-4 left-4 z-[500]"><TombolJenisPeta jenis={jenis} onUbah={setJenis} /></div>
+      )}
 
       {toko && <Sheet toko={toko} hariIni={hariIds.has(toko.id)} tutup={() => setSel(undefined)} />}
     </div>

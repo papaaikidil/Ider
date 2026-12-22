@@ -4,13 +4,16 @@ import { tambahToko } from '../lib/db';
 import { jam, hariPendek } from '../lib/format';
 import { useNav } from '../lib/nav';
 import { ambilFoto, ambilPosisi, type Posisi } from '../lib/perangkat';
-import { tileAktif } from '../lib/peta';
+import { tileAktif, useJenisPeta, useKeadaanPeta } from '../lib/peta';
+import { PesanPeta, TombolJenisPeta } from '../components/PilihPeta';
 import { segarkanTokenDrive } from '../lib/drive';
 import { Field, Footer, HeaderBack, Icon, inputCls, TombolUtama, useBlobUrl } from '../components/ui';
 
 function MiniPeta({ pos, onGeser }: { pos: Posisi; onGeser: (p: Posisi) => void }) {
   const el = useRef<HTMLDivElement>(null);
-  const tl = tileAktif();
+  const [jenis, setJenis] = useJenisPeta();
+  const keadaan = useKeadaanPeta(jenis);
+  const tl = keadaan === 'ditolak' || keadaan === 'cek' ? null : tileAktif(jenis);
   const cb = useRef(onGeser);
   cb.current = onGeser;
   const acuan = useRef(pos);
@@ -24,7 +27,15 @@ function MiniPeta({ pos, onGeser }: { pos: Posisi; onGeser: (p: Posisi) => void 
     mk.on('dragend', () => { const p = mk.getLatLng(); cb.current({ lat: p.lat, lng: p.lng, akurasi: acuan.current.akurasi }); });
     return () => { m.remove(); };
   }, [pos.lat, pos.lng, tl?.url]);
-  return <div ref={el} className="h-28 overflow-hidden rounded-xl" />;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative h-40 overflow-hidden rounded-xl bg-[#E8EEE4]">
+        <div ref={el} className="absolute inset-0" />
+        {tileAktif() && <div className="absolute bottom-2 left-2 z-[500]"><TombolJenisPeta jenis={jenis} onUbah={setJenis} kecil /></div>}
+      </div>
+      <PesanPeta keadaan={keadaan} />
+    </div>
+  );
 }
 
 export default function TokoBaru() {
