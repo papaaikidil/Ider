@@ -46,6 +46,10 @@ Secara lokal: `npm run sync` lalu buka folder `android/` di Android Studio.
 
 ## Peta
 
+**Tombol kembali bertingkat** (`src/lib/kembali.ts`): Android dan tombol/gestur kembali browser menutup dulu jendela/menu/mode ubah yang terbuka (`useKembaliMenutup`), baru mundur satu layar; dari tab lain ke Hari ini; dari Hari ini keluar aplikasi. Semua lembar bawah (`Lapisan`) dan jendela toko di Peta bisa **digeser ke bawah** untuk menutup (`useGeserTutup`).
+
+**Nama toko di peta**: selalu tampil di bawah penanda. Penanda yang letaknya hampir sama dijajarkan ke samping; nama yang bertabrakan digeser ke bawah (`rapikanNama` di `Peta.tsx`). Saat peta diperkecil jauh (zoom < 13) nama disembunyikan.
+
 **Lokasi sales** (`src/lib/posisi.tsx`) dipantau terus selama aplikasi terbuka (watchPosition, berhenti saat di latar): titik biru + lingkar ketepatan di Peta, tombol **Lokasi saya** di kiri bawah, dan pesan bila izin lokasi ditolak, GPS mati, atau lokasi kurang tepat (izin "lokasi perkiraan" saja).
 
 Peta dasar dari MapTiler (kunci di `src/config.ts`). Tombol **Satelit/Peta** di kiri bawah layar Peta (dan di peta kecil Tambah toko) mengganti ke foto udara + nama jalan (`hybrid-v4`; bila tidak tersedia dicoba format/id lain). Pilihan diingat di HP. Aplikasi memeriksa satu tile percobaan: bila kunci ditolak (403) gambar "Invalid key" tidak ditampilkan, diganti pesan yang menjelaskan cara memperbaikinya. Kunci itu terlihat oleh siapa pun yang membuka situs, jadi wajib dibatasi di cloud.maptiler.com → API keys → **Allowed HTTP origins**: `papaaikidil.github.io`, ditambah `localhost` bila APK dipakai (APK membuka peta dari alamat itu).

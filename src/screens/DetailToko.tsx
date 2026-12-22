@@ -8,6 +8,7 @@ import { Field, HeaderBack, Icon, inputCls, Kartu, Pill, TombolKedua, TombolUtam
 import { CatatanDanRekaman } from '../components/Riwayat';
 import { DaftarNota, tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
 import { KartuRencana } from '../components/Rencana';
+import { useKembaliMenutup } from '../lib/kembali';
 
 export default function DetailToko({ tokoId }: { tokoId: number }) {
   const nav = useNav();
@@ -17,6 +18,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
   const [lihatLama, setLihatLama] = useState(false);
   const foto = useBlobUrl(t?.foto);
   const [ubah, setUbah] = useState(false);
+  useKembaliMenutup(ubah, () => setUbah(false)); // tombol kembali keluar dari mode ubah dulu
   const [f, setF] = useState({ nama: '', pemilik: '', hp: '', alamat: '', siklus: '' });
   if (!t || !notas) return null;
 

@@ -15,6 +15,7 @@ import { Icon, Pill, useBlobUrl } from '../components/ui';
 import { tokoJadwalHariIni } from './Home';
 import { tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
 import { LembarRencana } from '../components/Rencana';
+import { useGeserTutup, useKembaliMenutup } from '../lib/kembali';
 import { CatatanTerakhir } from '../components/Catatan';
 import { setSembunyiTambah } from '../components/Rekaman';
 
@@ -36,26 +37,45 @@ function ikon(t: Toko, st: Status, hariIni: boolean, pilih: boolean, aksen: stri
     : `<div class="ider-nama" style="position:absolute;top:40px;left:50%;transform:translateX(-50%);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.94);color:#0F172A;font:700 11.5px 'Plus Jakarta Sans Variable',sans-serif;box-shadow:0 1px 4px rgba(15,23,42,.28);pointer-events:none">${nama}</div>`;
   return L.divIcon({
     className: '', iconSize: [44, 44], iconAnchor: [22, 22],
-    html: `<div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center">${label}<span style="width:${u}px;height:${u}px;border-radius:999px;background:${WARNA[st]};border:3px solid #fff;box-sizing:border-box;box-shadow:${ring}0 2px 6px rgba(15,23,42,.3);display:flex;align-items:center;justify-content:center"><svg width="${u / 2}" height="${u / 2}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${SVG[st]}</svg></span></div>`,
+    html: `<div class="ider-toko" style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center">${label}<span style="width:${u}px;height:${u}px;border-radius:999px;background:${WARNA[st]};border:3px solid #fff;box-sizing:border-box;box-shadow:${ring}0 2px 6px rgba(15,23,42,.3);display:flex;align-items:center;justify-content:center"><svg width="${u / 2}" height="${u / 2}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${SVG[st]}</svg></span></div>`,
   });
 }
 
 type Filter = 'hari' | 'lewat' | 'semua';
 
-/** Sembunyikan nama toko yang bertabrakan dengan nama lain (urutan gambar = prioritas). Muncul lagi saat peta diperbesar. */
+/**
+ * Tata nama toko di peta supaya semuanya terbaca:
+ * 1. penanda toko yang letaknya (hampir) sama dijajarkan sedikit ke samping, supaya keduanya bisa diketuk;
+ * 2. nama yang bertabrakan dengan nama lain atau penanda lain digeser ke bawah (urutan gambar = prioritas).
+ */
 function rapikanNama(wadah: HTMLElement | null) {
   if (!wadah) return;
   const tabrak = (r: DOMRect, a: DOMRect) => r.left < a.right + 2 && r.right > a.left - 2 && r.top < a.bottom + 1 && r.bottom > a.top - 1;
-  // bulatan penanda toko juga penghalang: nama tidak boleh tertutup penanda toko lain
-  const bulat = [...wadah.querySelectorAll<HTMLElement>('.leaflet-marker-icon > div > span')].map((b) => ({ el: b.closest('.leaflet-marker-icon'), r: b.getBoundingClientRect() }));
+  // 1. jajarkan penanda yang bertumpuk
+  const tanda = [...wadah.querySelectorAll<HTMLElement>('.ider-toko')];
+  tanda.forEach((t) => { t.style.transform = ''; });
+  const pusat = tanda.map((t) => { const r = t.getBoundingClientRect(); return { t, x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const sudah = new Set<HTMLElement>();
+  for (const p of pusat) {
+    if (sudah.has(p.t)) continue;
+    const grup = pusat.filter((q) => !sudah.has(q.t) && Math.hypot(q.x - p.x, q.y - p.y) < 26);
+    grup.forEach((q) => sudah.add(q.t));
+    if (grup.length > 1) grup.forEach((q, k) => { q.t.style.transform = `translateX(${(k - (grup.length - 1) / 2) * 30}px)`; });
+  }
+  // 2. nama: coba posisi di bawah penanda, makin ke bawah bila bertabrakan
+  const bulat = [...wadah.querySelectorAll<HTMLElement>('.ider-toko > span')].map((b) => ({ el: b.parentElement, r: b.getBoundingClientRect() }));
   const ada: DOMRect[] = [];
   for (const e of wadah.querySelectorAll<HTMLElement>('.ider-nama')) {
-    e.style.visibility = 'visible';
-    const r = e.getBoundingClientRect();
-    if (!r.width) continue;
-    const milik = e.closest('.leaflet-marker-icon');
-    if (ada.some((a) => tabrak(r, a)) || bulat.some((b) => b.el !== milik && tabrak(r, b.r))) e.style.visibility = 'hidden';
-    else ada.push(r);
+    const milik = e.parentElement;
+    let pakai: DOMRect | null = null;
+    for (const dy of [0, 20, 40, 60, 80]) {
+      e.style.top = `${40 + dy}px`;
+      const r = e.getBoundingClientRect();
+      if (!r.width) break;
+      pakai = r;
+      if (!ada.some((a) => tabrak(r, a)) && !bulat.some((b) => b.el !== milik && tabrak(r, b.r))) break;
+    }
+    if (pakai) ada.push(pakai);
   }
 }
 
@@ -165,6 +185,7 @@ export default function Peta({ pilih }: { pilih?: number }) {
 
   const toko = aktif.find((t) => t.id === sel);
   useEffect(() => { setSembunyiTambah(!!toko); return () => setSembunyiTambah(false); }, [toko]);
+  useKembaliMenutup(!!toko, () => setSel(undefined)); // tombol kembali menutup jendela toko dulu
   const chip = (k: Filter, l: string) => (
     <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
       className={`h-11 rounded-full border-0 px-3.5 text-[13px] font-bold shadow-[0_2px_8px_rgba(15,23,42,0.15)] ${filter === k ? 'bg-accent text-white' : 'bg-card text-ink'}`}>{l} · {jumlah[k]}</button>
@@ -212,12 +233,13 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
   const bulanIni = tagihanBulanIni(notas ?? []);
   const st = labelStatus(t);
   const [rencana, setRencana] = useState(false);
+  const { ref: lembar, pegangan } = useGeserTutup<HTMLElement>(tutup);
   const lk = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl border border-line bg-card text-[12.5px] font-bold text-ink no-underline';
   return (
     <>
-    <section aria-label="Info toko terpilih" className="absolute inset-x-0 bottom-0 z-[600] flex max-h-[85%] flex-col *:shrink-0 gap-3.5 overflow-y-auto rounded-t-3xl bg-card px-4 pb-4 pt-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)]">
-      <button type="button" aria-label="Tutup info toko" onClick={tutup} className="h-4 w-full self-center border-0 bg-transparent p-0"><span className="mx-auto block h-[5px] w-10 rounded-full bg-edge" /></button>
-      <div className="flex items-center gap-3">
+    <section ref={lembar} aria-label="Info toko terpilih" className="absolute inset-x-0 bottom-0 z-[600] flex max-h-[85%] flex-col *:shrink-0 gap-3.5 overflow-y-auto rounded-t-3xl bg-card px-4 pb-4 pt-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)]">
+      <button type="button" aria-label="Tutup info toko" onClick={tutup} {...pegangan} className="-mx-4 -mt-2.5 h-8 w-[calc(100%+2rem)] cursor-grab self-center border-0 bg-transparent p-0"><span className="mx-auto block h-[5px] w-10 rounded-full bg-edge" /></button>
+      <div className="-mt-2 flex items-center gap-3" {...pegangan}>
         <div className="size-[76px] flex-none overflow-hidden rounded-[14px] bg-line text-center text-[11px] font-semibold text-sub">
           {foto ? <img src={foto} alt={`Foto depan ${t.nama}`} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center">Foto depan</span>}
         </div>
@@ -229,7 +251,7 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
       </div>
       <div className="grid grid-cols-3 gap-2">
         {[['Piutang', rp(t.piutang)], ['Barang di toko', rp(t.stokNilai)], ['Bulan ini', rp(bulanIni)]].map(([l, v]) => (
-          <div key={l} className="flex flex-col gap-[3px] rounded-xl bg-field p-2.5"><p className="text-[11.5px] font-semibold text-sub">{l}</p><p className="text-[15px] font-extrabold">{v}</p></div>
+          <div key={l} className="flex flex-col gap-[3px] rounded-xl bg-field p-2.5"><p className="text-[11.5px] font-semibold text-sub">{l}</p><p className="whitespace-nowrap text-[clamp(12.5px,3.7vw,15px)] font-extrabold tracking-tight">{v}</p></div>
         ))}
       </div>
       <div className="flex items-center justify-between gap-2">

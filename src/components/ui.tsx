@@ -1,3 +1,4 @@
+import { useGeserTutup, useKembaliMenutup } from '../lib/kembali';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useNav } from '../lib/nav';
 
@@ -170,10 +171,18 @@ export function Lapisan({ tutup, children, bawah = true, z = 'z-[1200]' }: { tut
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [tutup]);
+  useKembaliMenutup(true, tutup); // tombol kembali menutup jendela ini dulu
+  const { ref, pegangan } = useGeserTutup<HTMLDivElement>(tutup);
   return (
     <div className={`absolute inset-0 ${z} flex flex-col ${bawah ? 'justify-end' : ''}`}>
       <button type="button" aria-label="Tutup" onClick={tutup} className="absolute inset-0 border-0 bg-[rgba(15,23,42,0.45)] p-0" />
-      {children}
+      {bawah ? (
+        // lembar bawah: bisa digeser ke bawah lewat garis pegangan di atasnya
+        <div ref={ref} className="pointer-events-none absolute inset-0 flex flex-col justify-end *:pointer-events-auto">
+          <div aria-hidden="true" {...pegangan} className="relative z-10 -mb-7 flex h-7 shrink-0 cursor-grab items-start justify-center pt-2"><span className="block h-[5px] w-10 rounded-full bg-edge" /></div>
+          {children}
+        </div>
+      ) : children}
     </div>
   );
 }

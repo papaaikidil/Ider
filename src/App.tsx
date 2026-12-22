@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { tutupYangTeratas } from './lib/kembali';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { App as Capp } from '@capacitor/app';
 import { NavCtx, type Layar, type Nav, type Tab } from './lib/nav';
 import { PosisiProvider } from './lib/posisi';
@@ -79,16 +81,28 @@ export default function App() {
     kembali,
   }), [layar, kembali]);
 
-  useEffect(() => {
-    const h = Capp.addListener('backButton', () => {
-      setTumpuk((t) => {
-        if (t.length > 1 || t[0].n !== 'home') return mundur(t);
-        void Capp.exitApp();
-        return t;
-      });
-    });
-    return () => { void h.then((x) => x.remove()); };
+  // Tombol kembali bertingkat: tutup jendela/menu yang terbuka dulu, lalu mundur satu layar,
+  // dari tab lain kembali ke Hari ini, dan baru keluar aplikasi dari Hari ini.
+  const tumpukRef = useRef(tumpuk);
+  tumpukRef.current = tumpuk;
+  const tanganiKembali = useCallback((): boolean => {
+    if (tutupYangTeratas()) return true;
+    const t = tumpukRef.current;
+    if (t.length > 1 || t[0].n !== 'home') { setTumpuk(mundur(t)); return true; }
+    return false;
   }, []);
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      const h = Capp.addListener('backButton', () => { if (!tanganiKembali()) void Capp.exitApp(); });
+      return () => { void h.then((x) => x.remove()); };
+    }
+    // Web/PWA: satu riwayat cadangan menangkap tombol/gestur kembali browser
+    history.pushState({ ider: 1 }, '');
+    const f = () => { if (tanganiKembali()) history.pushState({ ider: 1 }, ''); else history.back(); };
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, [tanganiKembali]);
 
   let isi;
   switch (layar.n) {
