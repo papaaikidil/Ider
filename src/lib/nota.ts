@@ -171,6 +171,31 @@ export function kelompokHari(tanggal: number, now = Date.now()): Hari | null {
 /** Berapa hari jadwal sudah terlewat (0 bila belum). */
 export const hariTerlewat = (tanggal: number, now = Date.now()) => (tanggal >= new Date(now).setHours(0, 0, 0, 0) ? 0 : Math.ceil((new Date(now).setHours(0, 0, 0, 0) - tanggal) / HARI));
 
+/* ---------- Tanda sudah dikunjungi hari ini ---------- */
+
+export interface HariIniToko {
+  jenis: 'ditagih' | 'dititip'; // ditagih: ada nota ditagih atau uang diterima; dititip: hanya menitip barang
+  uang: number; // uang diterima hari ini
+  tagihan: number; // tagihan nota yang ditagih hari ini
+  titip: number; // nilai barang yang dititip hari ini
+}
+
+/** Toko yang hari ini sudah ditagih / dititipi, dihitung dari nota (membatalkan di nota otomatis menghapus tandanya). */
+export function aktivitasHariIni(notas: Nota[], now = Date.now()): Map<number, HariIniToko> {
+  const awal = new Date(now).setHours(0, 0, 0, 0), akhir = akhirHariIni(now);
+  const hari = (w: number | undefined) => w !== undefined && w >= awal && w <= akhir;
+  const hasil = new Map<number, HariIniToko>();
+  for (const n of notas) {
+    const tagih = !n.saldoAwal && hari(n.ditagih);
+    const uang = n.pembayaran.filter((p) => hari(p.waktu)).reduce((a, p) => a + p.jumlah, 0);
+    const titip = !n.saldoAwal && hari(n.dibuat) ? nilaiTitip(n) : 0;
+    if (!tagih && !uang && !titip) continue;
+    const h = hasil.get(n.tokoId) ?? { jenis: 'dititip' as const, uang: 0, tagihan: 0, titip: 0 };
+    hasil.set(n.tokoId, { jenis: tagih || uang > 0 ? 'ditagih' : h.jenis, uang: h.uang + uang, tagihan: h.tagihan + (tagih ? n.tagihan : 0), titip: h.titip + titip });
+  }
+  return hasil;
+}
+
 /* ---------- Pemindahan data versi lama ---------- */
 
 interface TokoLama { id?: number; piutang: number; jatuhTempo?: number; kunjunganTerakhir?: number; dibuat: number }

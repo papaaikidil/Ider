@@ -13,6 +13,8 @@ import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { Icon, Pill, useBlobUrl } from '../components/ui';
 import { tokoJadwalHariIni } from './Home';
+import { aktivitasHariIni, type HariIniToko } from '../lib/nota';
+import { TandaHariIni } from '../components/TandaHariIni';
 import { tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
 import { LembarRencana } from '../components/Rencana';
 import { useGeserTutup, useKembaliMenutup } from '../lib/kembali';
@@ -26,18 +28,20 @@ const SVG: Record<Status, string> = {
   prospek: '<path d="M12 6v12M6 12h12"/>',
 };
 
-function ikon(t: Toko, st: Status, hariIni: boolean, pilih: boolean, aksen: string) {
+function ikon(t: Toko, st: Status, hariIni: boolean, pilih: boolean, aksen: string, sudah: boolean) {
   const u = pilih ? 40 : 30;
   const stroke = st === 'perhatian' ? '#422006' : '#FFFFFF';
-  const ring = hariIni ? `0 0 0 3px ${aksen},` : '';
+  const ring = sudah ? '0 0 0 4px #15803D,' : hariIni ? `0 0 0 3px ${aksen},` : '';
+  const centang = sudah ? '<i style="position:absolute;top:0;right:0;width:20px;height:20px;border-radius:999px;background:#15803D;border:2px solid #fff;display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></i>' : '';
+  const latar = sudah ? '#15803D' : 'rgba(255,255,255,.94)', tinta = sudah ? '#fff' : '#0F172A';
   const nama = t.nama.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // nama toko selalu tampil di bawah penanda (disembunyikan saat peta diperkecil, lihat kelas .ider-jauh); toko terpilih di atas, lebih menonjol
   const label = pilih
     ? `<div style="position:absolute;bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;border-radius:999px;background:#0F172A;color:#fff;font:700 12.5px 'Plus Jakarta Sans Variable',sans-serif;box-shadow:0 2px 8px rgba(15,23,42,.25)">${nama}</div>`
-    : `<div class="ider-nama" style="position:absolute;top:40px;left:50%;transform:translateX(-50%);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.94);color:#0F172A;font:700 11.5px 'Plus Jakarta Sans Variable',sans-serif;box-shadow:0 1px 4px rgba(15,23,42,.28);pointer-events:none">${nama}</div>`;
+    : `<div class="ider-nama" style="position:absolute;top:40px;left:50%;transform:translateX(-50%);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:8px;background:${latar};color:${tinta};font:700 11.5px 'Plus Jakarta Sans Variable',sans-serif;box-shadow:0 1px 4px rgba(15,23,42,.28);pointer-events:none">${nama}</div>`;
   return L.divIcon({
     className: '', iconSize: [44, 44], iconAnchor: [22, 22],
-    html: `<div class="ider-toko" style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center">${label}<span style="width:${u}px;height:${u}px;border-radius:999px;background:${WARNA[st]};border:3px solid #fff;box-sizing:border-box;box-shadow:${ring}0 2px 6px rgba(15,23,42,.3);display:flex;align-items:center;justify-content:center"><svg width="${u / 2}" height="${u / 2}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${SVG[st]}</svg></span></div>`,
+    html: `<div class="ider-toko" style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center">${label}<span style="width:${u}px;height:${u}px;border-radius:999px;background:${WARNA[st]};border:3px solid #fff;box-sizing:border-box;box-shadow:${ring}0 2px 6px rgba(15,23,42,.3);display:flex;align-items:center;justify-content:center"><svg width="${u / 2}" height="${u / 2}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${SVG[st]}</svg></span>${centang}</div>`,
   });
 }
 
@@ -99,7 +103,9 @@ export default function Peta({ pilih }: { pilih?: number }) {
   const now = Date.now();
 
   const aktif = useMemo(() => (semua ?? []).filter((t) => t.aktif), [semua]);
-  const hariIds = useMemo(() => new Set(tokoJadwalHariIni(aktif, now).map((t) => t.id)), [aktif, now]);
+  const notas = useLiveQuery(() => db.nota.toArray(), []);
+  const sudah = useMemo(() => aktivitasHariIni(notas ?? [], now), [notas, now]);
+  const hariIds = useMemo(() => new Set(tokoJadwalHariIni(aktif, notas ?? [], now).map((t) => t.id)), [aktif, notas, now]);
   const tampil = useMemo(() => {
     const k = q.trim().toLowerCase();
     return aktif.filter((t) => (filter === 'hari' ? hariIds.has(t.id) : filter === 'lewat' ? telatHari(t, now) > 0 : true))
@@ -133,7 +139,7 @@ export default function Peta({ pilih }: { pilih?: number }) {
     // toko jadwal hari ini digambar lebih dulu, supaya namanya didahulukan saat nama bertabrakan
     const urut = [...tampil].sort((a, b) => Number(hariIds.has(b.id)) - Number(hariIds.has(a.id)));
     for (const t of urut) {
-      const mk = L.marker([t.lat, t.lng], { icon: ikon(t, statusToko(t, now), hariIds.has(t.id), t.id === sel, s.accent), keyboard: false, zIndexOffset: t.id === sel ? 1000 : 0 });
+      const mk = L.marker([t.lat, t.lng], { icon: ikon(t, statusToko(t, now), hariIds.has(t.id), t.id === sel, s.accent, sudah.has(t.id!)), keyboard: false, zIndexOffset: t.id === sel ? 1000 : 0 });
       mk.on('click', (e) => { L.DomEvent.stopPropagation(e); setSel(t.id); });
       mk.addTo(g);
     }
@@ -147,7 +153,7 @@ export default function Peta({ pilih }: { pilih?: number }) {
     }
     requestAnimationFrame(() => rapikanNama(el.current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tampil, sel, hariIds, filter, q, now, s.accent]);
+  }, [tampil, sel, hariIds, sudah, filter, q, now, s.accent]);
 
   // Titik biru "posisi saya" + lingkar ketepatan GPS, diperbarui saat bergerak tanpa menggambar ulang toko
   useEffect(() => {
@@ -221,12 +227,12 @@ export default function Peta({ pilih }: { pilih?: number }) {
         </div>
       )}
 
-      {toko && <Sheet toko={toko} hariIni={hariIds.has(toko.id)} tutup={() => setSel(undefined)} />}
+      {toko && <Sheet toko={toko} hariIni={hariIds.has(toko.id)} sudah={sudah.get(toko.id!)} tutup={() => setSel(undefined)} />}
     </div>
   );
 }
 
-function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutup: () => void }) {
+function Sheet({ toko: t, hariIni, sudah, tutup }: { toko: Toko; hariIni: boolean; sudah?: HariIniToko; tutup: () => void }) {
   const nav = useNav();
   const foto = useBlobUrl(t.foto);
   const notas = useNotaToko(t.id);
@@ -246,7 +252,7 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="truncate text-[18px] font-extrabold">{t.nama}</h2>
           <p className="truncate text-[13px] text-sub">{[t.pemilik, t.alamat].filter(Boolean).join(' · ') || 'Pemilik belum diisi'}</p>
-          <div className="flex gap-1.5"><Pill bg={st.bg} fg={st.fg} className="!px-2 !py-[3px]">{st.teks}</Pill>{hariIni && <Pill bg="color-mix(in srgb, var(--accent) 12%, white)" fg="var(--accent)" className="!px-2 !py-[3px]">Jadwal hari ini</Pill>}</div>
+          <div className="flex flex-wrap gap-1.5"><TandaHariIni h={sudah} jadwal={hariIni} /><Pill bg={st.bg} fg={st.fg} className="!px-2 !py-[3px]">{st.teks}</Pill>{hariIni && !sudah && <Pill bg="color-mix(in srgb, var(--accent) 12%, white)" fg="var(--accent)" className="!px-2 !py-[3px]">Jadwal hari ini</Pill>}</div>
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2">

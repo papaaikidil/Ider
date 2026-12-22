@@ -133,6 +133,10 @@ Label nota (`statusNota` di `src/lib/nota.ts`): Belum ditagih, Lunas, Dicicil, B
 - Kartu **Lewat jatuh tempo** dan **Barang di toko** bisa diketuk: daftar toko yang telat bayar (total = angka di kartu), dan daftar toko yang barangnya masih dititip / belum ditagih (urut jadwal tagih).
 - Nota lama tanpa tanggal tagih memakai waktu titip + jarak kunjungan toko.
 
+### Tanda sudah/belum hari ini
+
+Di Beranda (tab Hari ini), daftar Toko, ringkasan, dan Peta: hijau **✓ Sudah ditagih** (nota ditagih atau uang diterima hari ini) / **✓ Sudah dititipi** (hanya titip barang), jingga **Belum** untuk toko jadwal hari ini yang belum dikerjakan. Toko yang sudah dikerjakan tetap tampil di "Hari ini" sampai tengah malam, di bawah yang belum. Dihitung dari nota (`aktivitasHariIni`), jadi membatalkan penagihan juga menghapus tandanya.
+
 ## Omset
 
 Kartu **Omset hari ini** di Beranda → layar **Omset** (`src/screens/Omset.tsx`, hitungan di `src/lib/omset.ts` + tes `omset.test.ts`):

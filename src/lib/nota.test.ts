@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaNota, bayarNota, gabungJadwal, hariTerlewat, rencanaTerlaksana, hitungTagih, kelompokHari, notaDariDataLama, ringkasToko, sisaNota, statusNota, tanggalTagihNota, type Nota } from './nota';
+import { agendaNota, bayarNota, gabungJadwal, hariTerlewat, rencanaTerlaksana, hitungTagih, kelompokHari, notaDariDataLama, ringkasToko, sisaNota, statusNota, tanggalTagihNota, type Nota, aktivitasHariIni } from './nota';
 import { statusToko, telatHari } from './status';
 import { akhirHari, DAY } from './format';
 
@@ -142,5 +142,24 @@ describe('rencana kunjungan manual', () => {
   });
   it('rencana tidak mengubah penilaian: toko prospek tetap prospek', () => {
     expect(statusToko({ piutang: 0 }, now)).toBe('prospek');
+  });
+});
+
+describe('tanda hari ini', () => {
+  const now = new Date('2026-12-22T10:00:00+07:00').getTime(), kemarin = now - 86_400_000;
+  const items = [{ produkId: 1, nama: 'A', harga: 10000, titip: 5 }];
+  const dasar = { nomor: 'x', items, tagihan: 0, pembayaran: [] };
+  it('membedakan ditagih, dititipi, dan belum', () => {
+    const h = aktivitasHariIni([
+      { ...dasar, tokoId: 1, dibuat: kemarin, status: 'ditagih', ditagih: now, tagihan: 20000, pembayaran: [{ waktu: now, jumlah: 15000, metode: 'tunai' }] },
+      { ...dasar, tokoId: 1, dibuat: now, status: 'titip' },
+      { ...dasar, tokoId: 2, dibuat: now, status: 'titip' },
+      { ...dasar, tokoId: 3, dibuat: kemarin, status: 'titip' },
+      { ...dasar, tokoId: 4, dibuat: kemarin, status: 'ditagih', ditagih: kemarin, tagihan: 9000, pembayaran: [{ waktu: now, jumlah: 9000, metode: 'tunai' }] },
+    ], now);
+    expect(h.get(1)).toEqual({ jenis: 'ditagih', uang: 15000, tagihan: 20000, titip: 50000 });
+    expect(h.get(2)?.jenis).toBe('dititip');
+    expect(h.has(3)).toBe(false);
+    expect(h.get(4)).toMatchObject({ jenis: 'ditagih', uang: 9000, tagihan: 0 });
   });
 });
