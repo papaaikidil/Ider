@@ -13,8 +13,8 @@ import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
 import { Icon, Pill, useBlobUrl } from '../components/ui';
 import { tokoJadwalHariIni } from './Home';
-import { aktivitasHariIni, statusKunjungan, type HariIniToko } from '../lib/nota';
-import { TANDA, TandaHariIni } from '../components/TandaHariIni';
+import { aktivitasHariIni, labelHariIni } from '../lib/nota';
+import { LABEL, LabelKunjungan } from '../components/LabelKunjungan';
 import { tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
 import { LembarRencana } from '../components/Rencana';
 import { useGeserTutup, useKembaliMenutup } from '../lib/kembali';
@@ -104,7 +104,7 @@ export default function Peta({ pilih }: { pilih?: number }) {
 
   const aktif = useMemo(() => (semua ?? []).filter((t) => t.aktif), [semua]);
   const notas = useLiveQuery(() => db.nota.toArray(), []);
-  const sudah = useMemo(() => aktivitasHariIni(notas ?? [], now, semua ?? []), [notas, now, semua]);
+  const sudah = useMemo(() => aktivitasHariIni(notas ?? [], now), [notas, now]);
   const hariIds = useMemo(() => new Set(tokoJadwalHariIni(aktif, notas ?? [], now).map((t) => t.id)), [aktif, notas, now]);
   const tampil = useMemo(() => {
     const k = q.trim().toLowerCase();
@@ -139,7 +139,7 @@ export default function Peta({ pilih }: { pilih?: number }) {
     // toko jadwal hari ini digambar lebih dulu, supaya namanya didahulukan saat nama bertabrakan
     const urut = [...tampil].sort((a, b) => Number(hariIds.has(b.id)) - Number(hariIds.has(a.id)));
     for (const t of urut) {
-      const mk = L.marker([t.lat, t.lng], { icon: ikon(t, statusToko(t, now), hariIds.has(t.id), t.id === sel, s.accent, sudah.has(t.id!) ? TANDA[statusKunjungan(sudah.get(t.id!)!)].warna : undefined), keyboard: false, zIndexOffset: t.id === sel ? 1000 : 0 });
+      const mk = L.marker([t.lat, t.lng], { icon: ikon(t, statusToko(t, now), hariIds.has(t.id), t.id === sel, s.accent, labelHariIni(t, now) ? LABEL[labelHariIni(t, now)!].warna : undefined), keyboard: false, zIndexOffset: t.id === sel ? 1000 : 0 });
       mk.on('click', (e) => { L.DomEvent.stopPropagation(e); setSel(t.id); });
       mk.addTo(g);
     }
@@ -153,7 +153,7 @@ export default function Peta({ pilih }: { pilih?: number }) {
     }
     requestAnimationFrame(() => rapikanNama(el.current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tampil, sel, hariIds, sudah, filter, q, now, s.accent]);
+  }, [tampil, sel, hariIds, semua, filter, q, now, s.accent]);
 
   // Titik biru "posisi saya" + lingkar ketepatan GPS, diperbarui saat bergerak tanpa menggambar ulang toko
   useEffect(() => {
@@ -227,12 +227,12 @@ export default function Peta({ pilih }: { pilih?: number }) {
         </div>
       )}
 
-      {toko && <Sheet toko={toko} hariIni={hariIds.has(toko.id)} sudah={sudah.get(toko.id!)} tutup={() => setSel(undefined)} />}
+      {toko && <Sheet toko={toko} hariIni={hariIds.has(toko.id)} sudah={sudah.has(toko.id!) || !!labelHariIni(toko, now)} tutup={() => setSel(undefined)} />}
     </div>
   );
 }
 
-function Sheet({ toko: t, hariIni, sudah, tutup }: { toko: Toko; hariIni: boolean; sudah?: HariIniToko; tutup: () => void }) {
+function Sheet({ toko: t, hariIni, sudah, tutup }: { toko: Toko; hariIni: boolean; sudah?: boolean; tutup: () => void }) {
   const nav = useNav();
   const foto = useBlobUrl(t.foto);
   const notas = useNotaToko(t.id);
@@ -252,7 +252,8 @@ function Sheet({ toko: t, hariIni, sudah, tutup }: { toko: Toko; hariIni: boolea
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="truncate text-[18px] font-extrabold">{t.nama}</h2>
           <p className="truncate text-[13px] text-sub">{[t.pemilik, t.alamat].filter(Boolean).join(' · ') || 'Pemilik belum diisi'}</p>
-          <div className="flex flex-wrap gap-1.5"><TandaHariIni h={sudah} jadwal={hariIni} /><Pill bg={st.bg} fg={st.fg} className="!px-2 !py-[3px]">{st.teks}</Pill>{hariIni && !sudah && <Pill bg="color-mix(in srgb, var(--accent) 12%, white)" fg="var(--accent)" className="!px-2 !py-[3px]">Jadwal hari ini</Pill>}</div>
+          <div className="flex flex-wrap gap-1.5"><Pill bg={st.bg} fg={st.fg} className="!px-2 !py-[3px]">{st.teks}</Pill>{hariIni && !sudah && <Pill bg="color-mix(in srgb, var(--accent) 12%, white)" fg="var(--accent)" className="!px-2 !py-[3px]">Jadwal hari ini</Pill>}</div>
+          {hariIni && <LabelKunjungan toko={t} />}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2">

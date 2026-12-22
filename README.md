@@ -135,7 +135,7 @@ Label nota (`statusNota` di `src/lib/nota.ts`): Belum ditagih, Lunas, Dicicil, B
 
 ### Tanda sudah/belum hari ini
 
-Di Beranda (tab Hari ini), daftar Toko, ringkasan, dan Peta: label **Belum dikunjungi** (jingga), **Sudah dikunjungi, belum bayar** (merah), **cicil bayar** (biru), **bayar lunas** (hijau), dan **menolak dititipin** (ungu; ditandai lewat tombol di halaman toko). Hilang otomatis setelah jam 00.00.
+Di Beranda (tab Hari ini), daftar Toko, ringkasan, dan Peta: label **Belum dikunjungi** (jingga), **Sudah dikunjungi, belum bayar** (merah), **cicil bayar** (biru), **bayar lunas** (hijau), dan **menolak dititipin** (ungu). Label **dipilih sendiri** (ketuk labelnya), tidak diisi otomatis dari nota, dan kembali Belum dikunjungi setelah jam 00.00.
 
 ## Menu bawah
 

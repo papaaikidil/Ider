@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, siklusToko, type Toko } from '../lib/db';
 import { hariPendek, rp } from '../lib/format';
-import { aktivitasHariIni, hariTerlewat, nilaiTitip, qtyTitip, sisaNota, tanggalTagihNota } from '../lib/nota';
+import { hariTerlewat, nilaiTitip, qtyTitip, sisaNota, tanggalTagihNota } from '../lib/nota';
 import { labelStatus, telatHari } from '../lib/status';
 import { useNav } from '../lib/nav';
 import { HeaderBack, Icon, Pill } from '../components/ui';
 import { tokoJadwalHariIni } from './Home';
-import { gayaHariIni, TandaHariIni } from '../components/TandaHariIni';
+import { gayaLabel, LabelKunjungan } from '../components/LabelKunjungan';
 
 interface Baris { t: Toko; nilai: number; urut: number; baris1: string; baris2?: string; merah?: boolean }
 
@@ -50,7 +50,6 @@ export default function RingkasanToko({ jenis }: { jenis: 'telat' | 'titip' }) {
   }, [toko, notas, jenis, now]);
 
   if (!toko || !notas) return null;
-  const sudah = aktivitasHariIni(notas, now, toko);
   const jadwal = new Set(tokoJadwalHariIni(toko, notas, now).map((t) => t.id));
   const total = baris.reduce((a, b) => a + b.nilai, 0);
   const judul = jenis === 'telat' ? 'Lewat jatuh tempo' : 'Barang di toko';
@@ -71,14 +70,13 @@ export default function RingkasanToko({ jenis }: { jenis: 'telat' | 'titip' }) {
           <div className="overflow-hidden rounded-2xl border border-line bg-card [&>*+*]:border-t [&>*+*]:border-line2">
             {baris.map((b) => {
               const st = labelStatus(b.t, now);
-              const h = sudah.get(b.t.id!);
               return (
-                <button key={b.t.id} type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: b.t.id! })} className={`flex w-full items-center gap-3 border-0 px-3.5 py-3 text-left text-ink bg-transparent`} style={gayaHariIni(h)}>
+                <div key={b.t.id} style={gayaLabel(b.t)}>
+                  <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: b.t.id! })} className={`flex w-full items-center gap-3 border-0 px-3.5 py-3 text-left text-ink bg-transparent`}>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <p className="truncate text-[15px] font-bold">{b.t.nama}</p>
                     <p className="truncate text-[12.5px] text-sub">{b.baris1}</p>
                     {b.baris2 && <p className={`truncate text-[12px] font-bold ${b.merah ? 'text-bad-ink' : 'text-accent'}`}>{b.baris2}</p>}
-                    <TandaHariIni h={h} jadwal={jadwal.has(b.t.id)} />
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <p className={`text-[14.5px] font-extrabold ${jenis === 'telat' ? 'text-bad-ink' : ''}`}>{rp(b.nilai)}</p>
@@ -86,6 +84,8 @@ export default function RingkasanToko({ jenis }: { jenis: 'telat' | 'titip' }) {
                   </div>
                   <span className="flex-none text-sub"><Icon n="next" s={18} /></span>
                 </button>
+                  {jadwal.has(b.t.id) && <LabelKunjungan toko={b.t} className="-mt-1.5 pb-3 pl-3.5 pr-3.5" />}
+                </div>
               );
             })}
           </div>

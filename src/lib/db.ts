@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { akhirHari, DAY, nomorNota } from './format';
 import type { ItemHitung, ModeBayar } from './hitung';
-import { bayarNota, gabungJadwal, hitungTagih, notaDariDataLama, rencanaTerlaksana, ringkasToko, type ItemNota, type Nota, type Rencana } from './nota';
+import { bayarNota, gabungJadwal, hitungTagih, notaDariDataLama, rencanaTerlaksana, ringkasToko, type ItemNota, type Nota, type Rencana, type StatusKunjungan } from './nota';
 import { getSettings, setSettings } from './settings';
 
 export interface Toko {
@@ -24,8 +24,8 @@ export interface Toko {
   kunjunganTerakhir?: number;
   lakuTerakhir?: number;
   returTerakhir?: number;
-  /** Terakhir kali ditandai menolak dititipi; `rencana` disimpan supaya tanda bisa dibatalkan. */
-  menolak?: { waktu: number; rencana?: Rencana };
+  /** Label kunjungan yang dipilih sendiri; hanya berlaku di hari pemilihannya. */
+  label?: { waktu: number; status: StatusKunjungan };
   stokQty: number;
   stokNilai: number;
   /** Riwayat dari versi sebelum nota, supaya penilaian toko lama tidak hilang. */
@@ -246,20 +246,9 @@ async function tutupRencana(tokoId: number, waktu: number) {
   if (t && rencanaTerlaksana(t.rencana, waktu)) await db.toko.update(tokoId, { rencana: undefined });
 }
 
-/**
- * Tandai (atau batalkan) toko menolak dititipi hari ini. Rencana kunjungan yang sudah tiba dianggap selesai;
- * piutang, warna, dan penilaian toko tidak berubah.
- */
-export async function tandaiMenolak(tokoId: number, menolak: boolean, waktu = Date.now()) {
-  await db.transaction('rw', [...tabelNota()], async () => {
-    const t = await db.toko.get(tokoId);
-    if (!t) return;
-    const tutup = menolak && rencanaTerlaksana(t.rencana, waktu);
-    await db.toko.update(tokoId, menolak
-      ? { menolak: { waktu, rencana: tutup ? t.rencana : t.menolak?.rencana }, ...(tutup ? { rencana: undefined } : {}) }
-      : { menolak: undefined, rencana: t.rencana ?? t.menolak?.rencana });
-    await hitungUlangToko(tokoId);
-  });
+/** Simpan label kunjungan hari ini (undefined = kembali belum dikunjungi). Tidak mengubah angka atau penilaian toko. */
+export async function aturLabel(tokoId: number, status: StatusKunjungan | undefined, waktu = Date.now()) {
+  await db.toko.update(tokoId, { label: status ? { waktu, status } : undefined });
 }
 
 /** Hitung ulang semua toko, mis. setelah jarak kunjungan standar diubah. */

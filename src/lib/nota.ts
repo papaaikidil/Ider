@@ -177,15 +177,10 @@ export interface HariIniToko {
   uang: number; // uang diterima hari ini
   tagihan: number; // tagihan nota yang ditagih hari ini
   titip: number; // nilai barang yang dititip hari ini
-  sisa: number; // sisa bayar pada nota yang ditagih / dibayar hari ini
-  menolak?: boolean; // ditandai menolak dititipi, tanpa ada urusan nota hari itu
 }
 
-/**
- * Toko yang hari ini sudah dikunjungi. Dihitung dari nota (membatalkan di nota otomatis menghapus tandanya),
- * ditambah toko yang hari ini ditandai menolak dititipi.
- */
-export function aktivitasHariIni(notas: Nota[], now = Date.now(), toko: { id?: number; menolak?: { waktu: number } }[] = []): Map<number, HariIniToko> {
+/** Urusan nota hari ini per toko: untuk keterangan baris dan supaya toko tidak hilang dari daftar Hari ini. */
+export function aktivitasHariIni(notas: Nota[], now = Date.now()): Map<number, HariIniToko> {
   const awal = new Date(now).setHours(0, 0, 0, 0), akhir = akhirHariIni(now);
   const hari = (w: number | undefined) => w !== undefined && w >= awal && w <= akhir;
   const hasil = new Map<number, HariIniToko>();
@@ -194,20 +189,21 @@ export function aktivitasHariIni(notas: Nota[], now = Date.now(), toko: { id?: n
     const uang = n.pembayaran.filter((p) => hari(p.waktu)).reduce((a, p) => a + p.jumlah, 0);
     const titip = !n.saldoAwal && hari(n.dibuat) ? nilaiTitip(n) : 0;
     if (!tagih && !uang && !titip) continue;
-    const h = hasil.get(n.tokoId) ?? { uang: 0, tagihan: 0, titip: 0, sisa: 0 };
-    hasil.set(n.tokoId, { uang: h.uang + uang, tagihan: h.tagihan + (tagih ? n.tagihan : 0), titip: h.titip + titip, sisa: h.sisa + (tagih || uang ? sisaNota(n) : 0) });
-  }
-  for (const t of toko) {
-    if (t.id !== undefined && !hasil.has(t.id) && hari(t.menolak?.waktu)) hasil.set(t.id, { uang: 0, tagihan: 0, titip: 0, sisa: 0, menolak: true });
+    const h = hasil.get(n.tokoId) ?? { uang: 0, tagihan: 0, titip: 0 };
+    hasil.set(n.tokoId, { uang: h.uang + uang, tagihan: h.tagihan + (tagih ? n.tagihan : 0), titip: h.titip + titip });
   }
   return hasil;
 }
 
+/* ---------- Label kunjungan, dipilih sendiri oleh sales ---------- */
+
 export type StatusKunjungan = 'belumBayar' | 'cicil' | 'lunas' | 'menolak';
 
-/** Label toko yang sudah dikunjungi: tanpa uang = belum bayar; ada uang dan masih ada sisa = cicil; tanpa sisa = lunas. */
-export const statusKunjungan = (h: HariIniToko): StatusKunjungan =>
-  h.menolak ? 'menolak' : h.uang <= 0 ? 'belumBayar' : h.sisa > 0 ? 'cicil' : 'lunas';
+/** Label yang dipilih hari ini; lewat tengah malam kembali "belum dikunjungi". Tidak pernah diisi otomatis. */
+export function labelHariIni(t: { label?: { waktu: number; status: StatusKunjungan } }, now = Date.now()): StatusKunjungan | undefined {
+  const l = t.label;
+  return l && l.waktu >= new Date(now).setHours(0, 0, 0, 0) && l.waktu <= akhirHariIni(now) ? l.status : undefined;
+}
 
 /* ---------- Pemindahan data versi lama ---------- */
 

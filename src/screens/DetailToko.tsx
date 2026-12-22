@@ -7,7 +7,7 @@ import { Field, HeaderBack, Icon, inputCls, Kartu, Pill, TombolKedua, TombolUtam
 import { CatatanDanRekaman } from '../components/Riwayat';
 import { DaftarNota, tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
 import { KartuRencana } from '../components/Rencana';
-import { TandaMenolak } from '../components/TandaMenolak';
+import { LabelKunjungan } from '../components/LabelKunjungan';
 import { useKembaliMenutup } from '../lib/kembali';
 import { ambilFoto } from '../lib/perangkat';
 import { lupakanLampiran, segarkanTokenDrive } from '../lib/drive';
@@ -77,8 +77,8 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
           <a href={`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}&travelmode=driving`} target="_blank" rel="noopener noreferrer" className={linkCls}><Icon n="route" /> Rute</a>
         </div>
 
+        {t.aktif && <LabelKunjungan toko={t} />}
         {t.aktif && <TombolAksiToko tokoId={tokoId} />}
-        {t.aktif && <TandaMenolak toko={t} />}
         {t.aktif && <KartuRencana toko={t} />}
 
         <DaftarNota tokoId={tokoId} notas={notas} siklus={siklusToko(t)} />
