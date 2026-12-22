@@ -3,17 +3,17 @@ import { akhirHari, DAY, hariPendek } from '../lib/format';
 const keIsian = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dariIsian = (v: string) => { const [y, m, d] = v.split('-').map(Number); return akhirHari(new Date(y, m - 1, d).getTime()); };
 
-const namaJarak = (h: number) => (h === 1 ? 'Besok' : h === 2 ? 'Lusa' : h % 30 === 0 ? `${h / 30} bulan` : h % 7 === 0 ? `${h / 7} minggu` : `${h} hari`);
+const namaJarak = (h: number) => (h === 0 ? 'Hari ini' : h === 1 ? 'Besok' : h === 2 ? 'Lusa' : h % 30 === 0 ? `${h / 30} bulan` : h % 7 === 0 ? `${h / 7} minggu` : `${h} hari`);
 
 /**
  * Pilih tanggal (jatuh tempo bayar atau tanggal tagih). Nilai selalu akhir hari (23.59), jadi telat dihitung mulai besoknya.
  * Pilihan pertama selalu jarak kunjungan toko; `hari` menambah pilihan cepat lain.
  */
-export function PilihTempo({ nilai, onUbah, siklusHari, mulai = Date.now(), hari = [7, 14, 30], label = 'Tanggal jatuh tempo' }: {
-  nilai: number; onUbah: (ms: number) => void; siklusHari: number; mulai?: number; hari?: number[]; label?: string;
+export function PilihTempo({ nilai, onUbah, siklusHari, mulai = Date.now(), hari = [7, 14, 30], label = 'Tanggal jatuh tempo', tanpaSiklus = false }: {
+  nilai: number; onUbah: (ms: number) => void; siklusHari: number; mulai?: number; hari?: number[]; label?: string; tanpaSiklus?: boolean;
 }) {
   const pilihan: [string, number][] = [
-    [`Kunjungan berikutnya · ${hariPendek(akhirHari(mulai + siklusHari * DAY))}`, akhirHari(mulai + siklusHari * DAY)],
+    ...(tanpaSiklus ? [] : [[`Kunjungan berikutnya · ${hariPendek(akhirHari(mulai + siklusHari * DAY))}`, akhirHari(mulai + siklusHari * DAY)] as [string, number]]),
     ...hari.map((h): [string, number] => [namaJarak(h), akhirHari(mulai + h * DAY)]),
   ];
   const unik = pilihan.filter(([, v], i) => pilihan.findIndex(([, w]) => w === v) === i);

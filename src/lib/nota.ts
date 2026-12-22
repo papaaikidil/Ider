@@ -200,3 +200,17 @@ export function notaDariDataLama(toko: TokoLama[], stok: StokLama[], produk: Pro
   }
   return hasil;
 }
+
+
+/* ---------- Rencana kunjungan manual ---------- */
+
+export interface Rencana { tanggal: number; catatan?: string } // tanggal = akhir hari
+
+/** Jadwal toko = paling awal dari jadwal nota (tagih / sisa bayar) dan rencana kunjungan yang diisi sendiri. */
+export function gabungJadwal(dariNota: number | undefined, rencana: Rencana | undefined): number | undefined {
+  if (!rencana) return dariNota;
+  return dariNota === undefined ? rencana.tanggal : Math.min(dariNota, rencana.tanggal);
+}
+
+/** Rencana yang tanggalnya sudah tiba dianggap terlaksana saat sales titip atau menagih di toko itu. Rencana untuk hari lain tetap. */
+export const rencanaTerlaksana = (r: Rencana | undefined, waktu: number) => !!r && r.tanggal <= akhirHariIni(waktu);

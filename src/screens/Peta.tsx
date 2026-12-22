@@ -11,6 +11,7 @@ import { usePosisi } from '../lib/posisi';
 import { Icon, Pill, useBlobUrl } from '../components/ui';
 import { tokoJadwalHariIni } from './Home';
 import { tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
+import { LembarRencana } from '../components/Rencana';
 import { CatatanTerakhir } from '../components/Catatan';
 import { setSembunyiTambah } from '../components/Rekaman';
 
@@ -141,8 +142,10 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
   const notas = useNotaToko(t.id);
   const bulanIni = tagihanBulanIni(notas ?? []);
   const st = labelStatus(t);
-  const lk = 'flex h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-card text-[13.5px] font-bold text-ink no-underline';
+  const [rencana, setRencana] = useState(false);
+  const lk = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl border border-line bg-card text-[12.5px] font-bold text-ink no-underline';
   return (
+    <>
     <section aria-label="Info toko terpilih" className="absolute inset-x-0 bottom-0 z-[600] flex max-h-[85%] flex-col *:shrink-0 gap-3.5 overflow-y-auto rounded-t-3xl bg-card px-4 pb-4 pt-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)]">
       <button type="button" aria-label="Tutup info toko" onClick={tutup} className="h-4 w-full self-center border-0 bg-transparent p-0"><span className="mx-auto block h-[5px] w-10 rounded-full bg-edge" /></button>
       <div className="flex items-center gap-3">
@@ -161,16 +164,19 @@ function Sheet({ toko: t, hariIni, tutup }: { toko: Toko; hariIni: boolean; tutu
         ))}
       </div>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[12.5px] text-sub">{jadwalBerikut(t) ? <>Jadwal tagih <b className="text-ink">{hariPendek(jadwalBerikut(t)!)}</b></> : t.kunjunganTerakhir ? `Kunjungan terakhir ${hariPendek(t.kunjunganTerakhir)}` : 'Belum ada kunjungan'}</p>
+        <p className="text-[12.5px] text-sub">{jadwalBerikut(t) ? <>Jadwal <b className="text-ink">{hariPendek(jadwalBerikut(t)!)}</b>{t.rencana?.catatan ? ` · ${t.rencana.catatan}` : ''}</> : t.kunjunganTerakhir ? `Kunjungan terakhir ${hariPendek(t.kunjunganTerakhir)}` : 'Belum ada kunjungan'}</p>
         <button type="button" onClick={() => nav.buka({ n: 'detailToko', tokoId: t.id! })} className="h-8 border-0 bg-transparent p-0 text-[13px] font-bold text-accent">Semua nota</button>
       </div>
       <CatatanTerakhir tokoId={t.id!} />
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         <a href={t.hp ? `tel:${t.hp}` : undefined} aria-disabled={!t.hp} className={`${lk} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="phone" /> Telepon</a>
         <a href={t.hp ? `https://wa.me/${nomorWa(t.hp)}` : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!t.hp} className={`${lk} ${t.hp ? '' : 'pointer-events-none opacity-40'}`}><Icon n="chat" /> WhatsApp</a>
         <a href={`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}&travelmode=driving`} target="_blank" rel="noopener noreferrer" className={lk}><Icon n="route" /> Rute</a>
+        <button type="button" onClick={() => setRencana(true)} className={lk}><Icon n="calendar" /> Jadwal</button>
       </div>
       <TombolAksiToko tokoId={t.id!} />
     </section>
+    {rencana && <LembarRencana toko={t} tutup={() => setRencana(false)} />}
+    </>
   );
 }

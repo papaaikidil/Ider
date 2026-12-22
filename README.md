@@ -109,7 +109,8 @@ Label nota (`statusNota` di `src/lib/nota.ts`): Belum ditagih, Lunas, Dicicil, B
 
 ## Beranda: jadwal kunjungan
 
-- **Jadwal kunjungan** dengan tab **Hari ini / Besok / Lusa**. Toko masuk jadwal pada tanggal paling awal dari: tanggal tagih nota titipnya, atau jatuh tempo sisa bayarnya. Jadwal yang terlewat tetap di **Hari ini** dengan tanda *Terlewat N hari*. Tiap toko menulis alasannya (*Tagih titipan Rp …*, *Sisa bayar Rp …*). Toko tanpa titipan dan tanpa sisa bayar dijadwalkan ulang sesuai jarak kunjungan (*Kunjungan rutin*).
+- **Jadwal kunjungan** dengan tab **Hari ini / Besok / Lusa**. Toko masuk jadwal pada tanggal paling awal dari: tanggal tagih nota titipnya, jatuh tempo sisa bayarnya, atau rencana kunjungan yang dijadwalkan sendiri. Jadwal yang terlewat tetap di **Hari ini** dengan tanda *Terlewat N hari*. Tiap toko menulis alasannya (*Tagih titipan Rp …*, *Sisa bayar Rp …*). Toko tanpa titipan dan tanpa sisa bayar dijadwalkan ulang sesuai jarak kunjungan (*Kunjungan rutin*).
+- **Jadwalkan kunjungan** sendiri (halaman toko, atau tombol *Jadwal* di popup peta): tanggal + keperluan (mis. *Tawarkan titip barang*). Bisa untuk toko prospek. Muncul di jadwal sebagai *Rencana: …*. Rencana yang tanggalnya sudah tiba otomatis selesai saat titip atau menagih di toko itu; bisa juga ditandai *Selesai* atau dihapus.
 - Kartu **Lewat jatuh tempo** dan **Barang di toko** bisa diketuk: daftar toko yang telat bayar (total = angka di kartu), dan daftar toko yang barangnya masih dititip / belum ditagih (urut jadwal tagih).
 - Nota lama tanpa tanggal tagih memakai waktu titip + jarak kunjungan toko.
 
@@ -129,7 +130,7 @@ Angka toko dihitung ulang dari semua notanya (`ringkasToko` di `src/lib/nota.ts`
 - **Jatuh tempo** = yang paling awal di antara nota yang masih bersisa. Lunas satu nota → jatuh tempo pindah ke nota berikutnya yang bersisa; semua lunas → tidak ada jatuh tempo.
 - **Barang di toko** = isi semua nota *Belum ditagih*.
 - **Kunjungan terakhir** = waktu titip atau tagih terbaru.
-- **Jadwal** = tanggal paling awal dari tanggal tagih nota titip dan jatuh tempo sisa bayar. Jadwal tidak mengubah warna toko; terlambat datang menagih hanya ditandai *Terlewat* di Beranda.
+- **Jadwal** = tanggal paling awal dari tanggal tagih nota titip, jatuh tempo sisa bayar, dan rencana kunjungan manual (`gabungJadwal`). Jadwal tidak mengubah warna toko; terlambat datang menagih hanya ditandai *Terlewat* di Beranda.
 - **Laku / retur terakhir** = dari penagihan terbaru (laku ÷ dititip, rusak ÷ dititip).
 
 Setiap fitur baru yang menyentuh titipan, penagihan, piutang, pembayaran, atau jatuh tempo wajib:

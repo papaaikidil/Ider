@@ -17,7 +17,8 @@ export function tokoJadwalHariIni(semua: Toko[], now = Date.now()): Toko[] {
   return semua.filter((t) => t.aktif && (jadwalBerikut(t) ?? Infinity) <= batas);
 }
 
-interface BarisJadwal { t: Toko; jadwal: number; alasan: AgendaNota[] }
+type Alasan = AgendaNota | { jenis: 'rencana'; tanggal: number; nilai: 0; catatan?: string };
+interface BarisJadwal { t: Toko; jadwal: number; alasan: Alasan[] }
 
 /** Toko aktif yang dijadwalkan hari ini (termasuk yang terlewat), besok, dan lusa, beserta alasannya. */
 export function jadwalTigaHari(semua: Toko[], notas: Nota[], now = Date.now()): Record<Hari, BarisJadwal[]> {
@@ -32,7 +33,9 @@ export function jadwalTigaHari(semua: Toko[], notas: Nota[], now = Date.now()): 
     const akhirIni = akhirHari(now), akhirBesok = akhirHari(akhirIni + 1);
     const batas = k === 'hariIni' ? akhirIni : k === 'besok' ? akhirBesok : akhirHari(akhirBesok + 1);
     const alasan = notas.filter((n) => n.tokoId === t.id)
-      .map((n) => agendaNota(n, siklusToko(t))).filter((a): a is AgendaNota => !!a && a.tanggal <= batas).sort((a, b) => a.tanggal - b.tanggal);
+      .map((n) => agendaNota(n, siklusToko(t))).filter((a): a is AgendaNota => !!a && a.tanggal <= batas) as Alasan[];
+    if (t.rencana && t.rencana.tanggal <= batas) alasan.push({ jenis: 'rencana', tanggal: t.rencana.tanggal, nilai: 0, catatan: t.rencana.catatan });
+    alasan.sort((a, b) => a.tanggal - b.tanggal);
     hasil[k].push({ t, jadwal, alasan });
   }
   return hasil;
@@ -83,7 +86,7 @@ export default function Home() {
     : s.lastBackup ? `Cadangan terakhir · ${waktuCad(s.lastBackup)}` : 'Belum ada cadangan';
   const cadAman = viaDrive ? !drv.tertunda : !lamaCad;
   const teksAlasan = (b: BarisJadwal) => {
-    const bagian = b.alasan.map((a) => (a.jenis === 'tagih' ? `Tagih titipan ${rp(a.nilai)}` : `Sisa bayar ${rp(a.nilai)}`));
+    const bagian = b.alasan.map((a) => ('catatan' in a || a.jenis === 'rencana' ? `Rencana${'catatan' in a && a.catatan ? `: ${a.catatan}` : ' kunjungan'}` : a.jenis === 'tagih' ? `Tagih titipan ${rp(a.nilai)}` : `Sisa bayar ${rp(a.nilai)}`));
     return bagian.length ? bagian.join(' · ') : 'Kunjungan rutin';
   };
 
@@ -156,7 +159,7 @@ export default function Home() {
             {daftar.length === 0 ? (
               <div className="rounded-2xl border border-line bg-card p-4 text-[13.5px] text-sub">
                 {tab === 'hariIni' ? 'Tidak ada toko yang dijadwalkan hari ini.' : `Belum ada toko yang dijadwalkan ${LABEL_HARI[tab].toLowerCase()} (${hariPendek(akhirHari(now + (tab === 'besok' ? 1 : 2) * DAY))}).`}
-                {' '}Jadwal dibuat dari tanggal tagih di nota titip dan jatuh tempo bayar.
+                {' '}Jadwal dibuat dari tanggal tagih di nota titip, jatuh tempo bayar, atau tombol <b>Jadwalkan kunjungan</b> di halaman toko.
                 {nProduk === 0 && <span className="mt-2 block font-semibold text-warn-ink">Daftar produk masih kosong. Isi dulu di menu Akun.</span>}
               </div>
             ) : (
@@ -176,7 +179,7 @@ export default function Home() {
                           {(sub || lw > 0) && <p className="truncate text-[12px] text-mute">{lw > 0 && <b className="text-bad-ink">Terlewat {lw} hari · </b>}{sub}</p>}
                         </div>
                         <div className="flex flex-col items-end gap-1">
-                          <p className="text-[14px] font-bold">{rp(perkiraan(t))}</p>
+                          {perkiraan(t) > 0 && <p className="text-[14px] font-bold">{rp(perkiraan(t))}</p>}
                           <Pill bg={st.bg} fg={st.fg}>{st.teks}</Pill>
                         </div>
                       </button>

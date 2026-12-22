@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaNota, bayarNota, hariTerlewat, hitungTagih, kelompokHari, notaDariDataLama, ringkasToko, sisaNota, statusNota, tanggalTagihNota, type Nota } from './nota';
+import { agendaNota, bayarNota, gabungJadwal, hariTerlewat, rencanaTerlaksana, hitungTagih, kelompokHari, notaDariDataLama, ringkasToko, sisaNota, statusNota, tanggalTagihNota, type Nota } from './nota';
 import { statusToko, telatHari } from './status';
 import { akhirHari, DAY } from './format';
 
@@ -123,5 +123,24 @@ describe('telat dihitung per hari kalender', () => {
     const hari15 = new Date(2026, 11, 21 + 15, 8).getTime(), hari14 = new Date(2026, 11, 21 + 14, 23).getTime();
     const dasar = { kunjunganTerakhir: senin - 10 * DAY, piutang: 5000, jatuhTempo: senin };
     expect([statusToko(dasar, hari14), statusToko(dasar, hari15)]).toEqual(['perhatian', 'bermasalah']);
+  });
+});
+
+describe('rencana kunjungan manual', () => {
+  it('jadwal toko = paling awal dari jadwal nota dan rencana; toko tanpa nota tetap terjadwal', () => {
+    const r = { tanggal: akhirHari(now + DAY), catatan: 'Tawarkan titip barang' };
+    expect(gabungJadwal(akhirHari(now + 5 * DAY), r)).toBe(akhirHari(now + DAY));
+    expect(gabungJadwal(akhirHari(now - 2 * DAY), r)).toBe(akhirHari(now - 2 * DAY));
+    expect(gabungJadwal(undefined, r)).toBe(akhirHari(now + DAY)); // toko prospek
+    expect(gabungJadwal(akhirHari(now + 5 * DAY), undefined)).toBe(akhirHari(now + 5 * DAY));
+  });
+  it('rencana yang tanggalnya sudah tiba selesai saat titip/tagih; rencana hari lain tetap', () => {
+    expect(rencanaTerlaksana({ tanggal: akhirHari(now) }, now)).toBe(true);
+    expect(rencanaTerlaksana({ tanggal: akhirHari(now - 3 * DAY) }, now)).toBe(true);
+    expect(rencanaTerlaksana({ tanggal: akhirHari(now + DAY) }, now)).toBe(false);
+    expect(rencanaTerlaksana(undefined, now)).toBe(false);
+  });
+  it('rencana tidak mengubah penilaian: toko prospek tetap prospek', () => {
+    expect(statusToko({ piutang: 0 }, now)).toBe('prospek');
   });
 });

@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { akhirHari, DAY, nomorNota } from './format';
 import type { ItemHitung, ModeBayar } from './hitung';
-import { bayarNota, hitungTagih, notaDariDataLama, ringkasToko, type ItemNota, type Nota } from './nota';
+import { bayarNota, gabungJadwal, hitungTagih, notaDariDataLama, rencanaTerlaksana, ringkasToko, type ItemNota, type Nota, type Rencana } from './nota';
 import { getSettings } from './settings';
 
 export interface Toko {
@@ -19,7 +19,8 @@ export interface Toko {
   siklusHari?: number; // kosong = ikut pengaturan
   piutang: number;
   jatuhTempo?: number;
-  jadwal?: number; // kunjungan berikutnya dari nota (tanggal tagih titipan / jatuh tempo bayar)
+  jadwal?: number; // kunjungan berikutnya: tanggal tagih titipan / jatuh tempo bayar / rencana manual, mana yang lebih dulu
+  rencana?: Rencana; // rencana kunjungan yang dijadwalkan sendiri (juga untuk toko prospek)
   kunjunganTerakhir?: number;
   lakuTerakhir?: number;
   returTerakhir?: number;
@@ -218,7 +219,7 @@ export async function hitungUlangToko(tokoId: number) {
   await db.toko.update(tokoId, {
     piutang: r.piutang,
     jatuhTempo: r.jatuhTempo,
-    jadwal: r.jadwal,
+    jadwal: gabungJadwal(r.jadwal, toko.rencana),
     stokQty: r.stokQty,
     stokNilai: r.stokNilai,
     kunjunganTerakhir: Math.max(r.kunjunganTerakhir ?? 0, lama?.kunjunganTerakhir ?? 0) || undefined,
@@ -228,6 +229,20 @@ export async function hitungUlangToko(tokoId: number) {
 }
 
 const tabelNota = () => [db.nota, db.toko, db.kunjungan] as const;
+
+/** Jadwalkan kunjungan sendiri (tanggal + keperluan), atau hapus rencananya bila `rencana` kosong. */
+export async function aturRencana(tokoId: number, rencana?: Rencana) {
+  await db.transaction('rw', [...tabelNota()], async () => {
+    await db.toko.update(tokoId, { rencana: rencana ? { tanggal: akhirHari(rencana.tanggal), catatan: rencana.catatan?.trim() || undefined } : undefined });
+    await hitungUlangToko(tokoId);
+  });
+}
+
+/** Saat titip/tagih: rencana kunjungan yang tanggalnya sudah tiba dianggap terlaksana. */
+async function tutupRencana(tokoId: number, waktu: number) {
+  const t = await db.toko.get(tokoId);
+  if (t && rencanaTerlaksana(t.rencana, waktu)) await db.toko.update(tokoId, { rencana: undefined });
+}
 
 /** Hitung ulang semua toko, mis. setelah jarak kunjungan standar diubah. */
 export async function hitungUlangSemua() {
@@ -254,6 +269,7 @@ export async function buatNotaTitip(tokoId: number, items: ItemNota[], catatan?:
     const waktu = Date.now();
     const id = await db.nota.add({ tokoId, nomor: await nomorBaru(waktu), dibuat: waktu, tanggalTagih: tanggalTagih !== undefined ? akhirHari(tanggalTagih) : undefined, items: isi, status: 'titip', tagihan: 0, pembayaran: [], catatan: catatan?.trim() || undefined, asal });
     if (asal) await db.nota.update(asal, { lanjutan: id, sisaBarang: 'titip' });
+    await tutupRencana(tokoId, waktu);
     await hitungUlangToko(tokoId);
     return id;
   });
@@ -324,6 +340,7 @@ export async function tagihNota(notaId: number, inp: InputTagih): Promise<{ lanj
       });
       await db.nota.update(notaId, { lanjutan });
     }
+    await tutupRencana(n.tokoId, waktu);
     await hitungUlangToko(n.tokoId);
     return { lanjutan };
   });
