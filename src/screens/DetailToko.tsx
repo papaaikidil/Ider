@@ -9,6 +9,8 @@ import { CatatanDanRekaman } from '../components/Riwayat';
 import { DaftarNota, tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
 import { KartuRencana } from '../components/Rencana';
 import { useKembaliMenutup } from '../lib/kembali';
+import { ambilFoto } from '../lib/perangkat';
+import { lupakanLampiran, segarkanTokenDrive } from '../lib/drive';
 
 export default function DetailToko({ tokoId }: { tokoId: number }) {
   const nav = useNav();
@@ -18,6 +20,9 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
   const [lihatLama, setLihatLama] = useState(false);
   const foto = useBlobUrl(t?.foto);
   const [ubah, setUbah] = useState(false);
+  const [fotoBaru, setFotoBaru] = useState<Blob | null>(); // undefined = tidak diubah, null = dihapus
+  const [galatFoto, setGalatFoto] = useState('');
+  const pratinjau = useBlobUrl(fotoBaru ?? undefined);
   useKembaliMenutup(ubah, () => setUbah(false)); // tombol kembali keluar dari mode ubah dulu
   const [f, setF] = useState({ nama: '', pemilik: '', hp: '', alamat: '', siklus: '' });
   if (!t || !notas) return null;
@@ -25,9 +30,18 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
   const st = labelStatus(t);
   const bulanIni = tagihanBulanIni(notas);
 
-  const mulaiUbah = () => { setF({ nama: t.nama, pemilik: t.pemilik, hp: t.hp, alamat: t.alamat, siklus: t.siklusHari ? String(t.siklusHari) : '' }); setUbah(true); };
+  const mulaiUbah = () => { setFotoBaru(undefined); setGalatFoto(''); setF({ nama: t.nama, pemilik: t.pemilik, hp: t.hp, alamat: t.alamat, siklus: t.siklusHari ? String(t.siklusHari) : '' }); setUbah(true); };
+  const gantiFoto = async (sumber: 'kamera' | 'galeri') => {
+    setGalatFoto('');
+    try { const b = await ambilFoto(sumber); if (b) setFotoBaru(b); } catch { setGalatFoto('Foto belum bisa diambil. Izinkan kamera/galeri lalu coba lagi.'); }
+  };
   const simpanUbah = async () => {
-    await db.toko.update(tokoId, { nama: f.nama.trim() || t.nama, pemilik: f.pemilik.trim(), hp: f.hp.trim(), alamat: f.alamat.trim(), siklusHari: parseInt(f.siklus, 10) > 0 ? parseInt(f.siklus, 10) : undefined });
+    segarkanTokenDrive();
+    await db.toko.update(tokoId, {
+      nama: f.nama.trim() || t.nama, pemilik: f.pemilik.trim(), hp: f.hp.trim(), alamat: f.alamat.trim(), siklusHari: parseInt(f.siklus, 10) > 0 ? parseInt(f.siklus, 10) : undefined,
+      ...(fotoBaru !== undefined ? { foto: fotoBaru ?? undefined } : {}),
+    });
+    if (fotoBaru !== undefined) lupakanLampiran(`foto-${tokoId}`); // cadangan Drive mengunggah foto yang baru
     await hitungUlangToko(tokoId); // jadwal nota lama tanpa tanggal tagih ikut jarak kunjungan
     setUbah(false);
   };
@@ -49,7 +63,7 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
 
         <div className="grid grid-cols-3 gap-2">
           {[['Piutang', rp(t.piutang)], ['Barang di toko', rp(t.stokNilai)], ['Bulan ini', rp(bulanIni)]].map(([l, v]) => (
-            <div key={l} className="flex flex-col gap-[3px] rounded-xl bg-field p-2.5"><p className="text-[11.5px] font-semibold text-sub">{l}</p><p className="text-[14px] font-extrabold">{v}</p></div>
+            <div key={l} className="flex flex-col gap-[3px] rounded-xl bg-field p-2.5"><p className="text-[11.5px] font-semibold text-sub">{l}</p><p className="whitespace-nowrap text-[clamp(12px,3.6vw,14px)] font-extrabold tracking-tight">{v}</p></div>
           ))}
         </div>
         {(t.kunjunganTerakhir || jadwalBerikut(t)) && (
@@ -95,6 +109,21 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
 
         {ubah ? (
           <Kartu className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <p className="text-[13px] font-semibold text-sub">Foto depan toko</p>
+              <div className="flex items-center gap-3">
+                <div className="size-[88px] flex-none overflow-hidden rounded-[14px] bg-line text-center text-[11px] font-semibold text-sub">
+                  {(fotoBaru === undefined ? foto : pratinjau) ? <img src={(fotoBaru === undefined ? foto : pratinjau)!} alt="Foto depan toko" className="size-full object-cover" /> : <span className="flex size-full items-center justify-center">Belum ada foto</span>}
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <button type="button" onClick={() => void gantiFoto('kamera')} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-edge bg-card text-[13px] font-bold text-ink"><Icon n="camera" s={17} /> Ambil foto baru</button>
+                  <button type="button" onClick={() => void gantiFoto('galeri')} className="h-10 rounded-xl border border-edge bg-card text-[13px] font-bold text-ink">Pilih dari galeri</button>
+                </div>
+              </div>
+              {fotoBaru !== undefined && <p className="text-[12.5px] font-semibold text-accent">{fotoBaru ? 'Foto baru dipakai setelah Simpan.' : 'Foto dihapus setelah Simpan.'} <button type="button" onClick={() => setFotoBaru(undefined)} className="border-0 bg-transparent p-0 text-[12.5px] font-bold text-sub underline">Batalkan</button></p>}
+              {fotoBaru === undefined && t.foto && <button type="button" onClick={() => setFotoBaru(null)} className="h-8 self-start border-0 bg-transparent p-0 text-[12.5px] font-bold text-bad-ink">Hapus foto</button>}
+              {galatFoto && <p className="text-[12.5px] font-semibold text-bad-ink">{galatFoto}</p>}
+            </div>
             <Field label="Nama toko"><input className={inputCls} value={f.nama} onChange={(e) => setF({ ...f, nama: e.target.value })} /></Field>
             <Field label="Nama pemilik"><input className={inputCls} value={f.pemilik} onChange={(e) => setF({ ...f, pemilik: e.target.value })} /></Field>
             <Field label="No. HP / WA"><input type="tel" className={inputCls} value={f.hp} onChange={(e) => setF({ ...f, hp: e.target.value })} /></Field>

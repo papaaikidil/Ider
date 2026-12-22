@@ -7,6 +7,7 @@ import { labelStatus, statusToko, telatHari, WARNA } from '../lib/status';
 import { useSettings } from '../lib/settings';
 import { useNav } from '../lib/nav';
 import { usePosisi } from '../lib/posisi';
+import { kejadianOmset, ringkasPeriode } from '../lib/omset';
 import { agendaNota, hariTerlewat, kelompokHari, sisaNota, type AgendaNota, type Hari, type Nota } from '../lib/nota';
 import { Dot, Icon, Kosong, Pill } from '../components/ui';
 import { BelumMasukToko } from '../components/Rekaman';
@@ -51,6 +52,7 @@ export default function Home() {
   const semua = useLiveQuery(() => db.toko.toArray(), []);
   const notas = useLiveQuery(() => db.nota.toArray(), []);
   const nProduk = useLiveQuery(async () => (await db.produk.toArray()).filter((p) => p.aktif).length, []);
+  const lamaOmset = useLiveQuery(async () => ({ kunjungan: await db.kunjungan.where('waktu').aboveOrEqual(akhirHari(Date.now()) - 2 * DAY).toArray(), bayar: await db.bayar.where('waktu').aboveOrEqual(akhirHari(Date.now()) - 2 * DAY).toArray() }), []);
   const [tab, setTab] = useState<Hari>('hariIni');
   const [semuaBaris, setSemuaBaris] = useState(false);
   const now = Date.now();
@@ -131,6 +133,20 @@ export default function Home() {
             </button>
           </section>
 
+          {(() => {
+            const [ini, kemarin] = ringkasPeriode(kejadianOmset(notas ?? [], lamaOmset ?? {}), 'hari', 2, now);
+            return (
+              <button type="button" onClick={() => nav.buka({ n: 'omset' })} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5 text-left text-ink">
+                <div className="flex size-10 flex-none items-center justify-center rounded-xl bg-ok-soft text-ok-ink"><span className="text-[15px] font-extrabold">Rp</span></div>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <p className="text-[12.5px] font-semibold text-sub">Omset hari ini</p>
+                  <p className="text-[19px] font-extrabold leading-tight">{rp(ini.jual)}</p>
+                  <p className="truncate text-[12px] text-sub">Uang masuk {rp(ini.masuk)} · kemarin {rp(kemarin.jual)}</p>
+                </div>
+                <span className="flex flex-none items-center gap-0.5 text-[12.5px] font-bold text-accent">Riwayat <Icon n="next" s={16} /></span>
+              </button>
+            );
+          })()}
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={() => nav.buka({ n: 'ringkasan', jenis: 'telat' })} className="flex flex-col items-start gap-1.5 rounded-2xl border border-line bg-card p-3.5 text-left text-ink">
               <div className="flex w-full items-center justify-between"><div className="flex size-8 items-center justify-center rounded-[10px] bg-bad-soft text-bad-ink"><Icon n="alert" w={2.2} /></div><span className="text-sub"><Icon n="next" s={18} /></span></div>

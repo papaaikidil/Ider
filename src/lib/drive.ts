@@ -26,6 +26,8 @@ const KUNCI_LAMPIRAN = 'ider.driveLampiran'; // { "foto-3": idBerkas, "rekaman-7
 
 const bacaLampiran = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(KUNCI_LAMPIRAN) ?? '{}') as Record<string, string>; } catch { return {}; } };
 const simpanLampiran = (m: Record<string, string>) => localStorage.setItem(KUNCI_LAMPIRAN, JSON.stringify(m));
+/** Lampiran berubah (mis. foto toko diganti): cadangan berikutnya mengunggah berkas yang baru. */
+export function lupakanLampiran(kunci: string) { const m = bacaLampiran(); if (kunci in m) { delete m[kunci]; simpanLampiran(m); } }
 const API = 'https://www.googleapis.com';
 
 interface PluginMasukDrive { token(o: { interaktif: boolean }): Promise<{ accessToken: string }> }

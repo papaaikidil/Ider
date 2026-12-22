@@ -41,14 +41,15 @@ function pilihBerkas(accept: string, capture?: string): Promise<File | null> {
 }
 
 /** Buka kamera, kembalikan foto. null kalau dibatalkan. */
-export async function ambilFoto(): Promise<Blob | null> {
+/** Foto dari kamera (bawaan) atau dari galeri; dikecilkan sebelum disimpan. */
+export async function ambilFoto(sumber: 'kamera' | 'galeri' = 'kamera'): Promise<Blob | null> {
   try {
     if (native()) {
-      const f = await Camera.getPhoto({ quality: 75, resultType: CameraResultType.DataUrl, source: CameraSource.Camera, correctOrientation: true });
+      const f = await Camera.getPhoto({ quality: 75, resultType: CameraResultType.DataUrl, source: sumber === 'galeri' ? CameraSource.Photos : CameraSource.Camera, correctOrientation: true });
       if (!f.dataUrl) return null;
       return kecilkan(await (await fetch(f.dataUrl)).blob());
     }
-    const file = await pilihBerkas('image/*', 'environment');
+    const file = await pilihBerkas('image/*', sumber === 'galeri' ? undefined : 'environment');
     return file ? kecilkan(file) : null;
   } catch (e) {
     if (e instanceof Error && /cancel/i.test(e.message)) return null;

@@ -48,6 +48,8 @@ Secara lokal: `npm run sync` lalu buka folder `android/` di Android Studio.
 
 **Tombol kembali bertingkat** (`src/lib/kembali.ts`): Android dan tombol/gestur kembali browser menutup dulu jendela/menu/mode ubah yang terbuka (`useKembaliMenutup`), baru mundur satu layar; dari tab lain ke Hari ini; dari Hari ini keluar aplikasi. Semua lembar bawah (`Lapisan`) dan jendela toko di Peta bisa **digeser ke bawah** untuk menutup (`useGeserTutup`).
 
+**Foto toko** bisa diganti di halaman toko → Ubah data (kamera atau galeri) atau dihapus. Cadangan Drive mengunggah foto yang baru (`lupakanLampiran`).
+
 **Nama toko di peta**: selalu tampil di bawah penanda. Penanda yang letaknya hampir sama dijajarkan ke samping; nama yang bertabrakan digeser ke bawah (`rapikanNama` di `Peta.tsx`). Saat peta diperkecil jauh (zoom < 13) nama disembunyikan.
 
 **Lokasi sales** (`src/lib/posisi.tsx`) dipantau terus selama aplikasi terbuka (watchPosition, berhenti saat di latar): titik biru + lingkar ketepatan di Peta, tombol **Lokasi saya** di kiri bawah, dan pesan bila izin lokasi ditolak, GPS mati, atau lokasi kurang tepat (izin "lokasi perkiraan" saja).
@@ -130,6 +132,14 @@ Label nota (`statusNota` di `src/lib/nota.ts`): Belum ditagih, Lunas, Dicicil, B
 - **Jadwalkan kunjungan** sendiri (halaman toko, atau tombol *Jadwal* di popup peta): tanggal + keperluan (mis. *Tawarkan titip barang*). Bisa untuk toko prospek. Muncul di jadwal sebagai *Rencana: …*. Rencana yang tanggalnya sudah tiba otomatis selesai saat titip atau menagih di toko itu; bisa juga ditandai *Selesai* atau dihapus.
 - Kartu **Lewat jatuh tempo** dan **Barang di toko** bisa diketuk: daftar toko yang telat bayar (total = angka di kartu), dan daftar toko yang barangnya masih dititip / belum ditagih (urut jadwal tagih).
 - Nota lama tanpa tanggal tagih memakai waktu titip + jarak kunjungan toko.
+
+## Omset
+
+Kartu **Omset hari ini** di Beranda → layar **Omset** (`src/screens/Omset.tsx`, hitungan di `src/lib/omset.ts` + tes `omset.test.ts`):
+
+- **Penjualan** = nilai barang laku, dicatat pada hari nota ditagih. **Uang masuk** = pembayaran yang diterima pada harinya (termasuk cicilan dan piutang lama). Catatan versi lama ikut dihitung.
+- Tab **Harian** (14 hari), **Mingguan** (12 minggu, mulai Senin), **Bulanan** (12 bulan), **Tahunan**. Grafik batang (ketuk batang untuk memilih periode), perbandingan dengan periode sebelumnya, rincian per toko, dan tabel riwayat.
+- Hanya laporan: tidak mengubah angka toko maupun penilaian.
 
 ## Penilaian toko (wajib dijaga setiap pembaruan)
 

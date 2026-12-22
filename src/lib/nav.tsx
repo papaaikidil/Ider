@@ -9,6 +9,7 @@ export type Layar =
   | { n: 'nota'; notaId: number; baru?: boolean }
   | { n: 'notaLama'; kunjunganId: number } // catatan kunjungan versi lama (hanya baca)
   | { n: 'ringkasan'; jenis: 'telat' | 'titip' } // daftar toko dari kartu Beranda
+  | { n: 'omset' } // omset hari ini + riwayat harian/mingguan/bulanan/tahunan
   | { n: 'tokoBaru' }
   | { n: 'detailToko'; tokoId: number };
 
