@@ -72,3 +72,6 @@ input::placeholder { color: var(--c-hint); }
 .leaflet-div-icon { background: transparent; border: 0; }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 .pt-safe { padding-top: env(safe-area-inset-top); }
+
+/* Peta: nama toko di bawah penanda disembunyikan saat peta diperkecil */
+.ider-jauh .ider-nama { display: none; }

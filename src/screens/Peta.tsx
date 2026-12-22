@@ -29,7 +29,11 @@ function ikon(t: Toko, st: Status, hariIni: boolean, pilih: boolean, aksen: stri
   const u = pilih ? 40 : 30;
   const stroke = st === 'perhatian' ? '#422006' : '#FFFFFF';
   const ring = hariIni ? `0 0 0 3px ${aksen},` : '';
-  const label = pilih ? `<div style="position:absolute;bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;border-radius:999px;background:#0F172A;color:#fff;font:700 12.5px 'Plus Jakarta Sans Variable',sans-serif;box-shadow:0 2px 8px rgba(15,23,42,.25)">${t.nama.replace(/</g, '&lt;')}</div>` : '';
+  const nama = t.nama.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // nama toko selalu tampil di bawah penanda (disembunyikan saat peta diperkecil, lihat kelas .ider-jauh); toko terpilih di atas, lebih menonjol
+  const label = pilih
+    ? `<div style="position:absolute;bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;border-radius:999px;background:#0F172A;color:#fff;font:700 12.5px 'Plus Jakarta Sans Variable',sans-serif;box-shadow:0 2px 8px rgba(15,23,42,.25)">${nama}</div>`
+    : `<div class="ider-nama" style="position:absolute;top:40px;left:50%;transform:translateX(-50%);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.94);color:#0F172A;font:700 11.5px 'Plus Jakarta Sans Variable',sans-serif;box-shadow:0 1px 4px rgba(15,23,42,.28);pointer-events:none">${nama}</div>`;
   return L.divIcon({
     className: '', iconSize: [44, 44], iconAnchor: [22, 22],
     html: `<div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center">${label}<span style="width:${u}px;height:${u}px;border-radius:999px;background:${WARNA[st]};border:3px solid #fff;box-sizing:border-box;box-shadow:${ring}0 2px 6px rgba(15,23,42,.3);display:flex;align-items:center;justify-content:center"><svg width="${u / 2}" height="${u / 2}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${SVG[st]}</svg></span></div>`,
@@ -37,6 +41,23 @@ function ikon(t: Toko, st: Status, hariIni: boolean, pilih: boolean, aksen: stri
 }
 
 type Filter = 'hari' | 'lewat' | 'semua';
+
+/** Sembunyikan nama toko yang bertabrakan dengan nama lain (urutan gambar = prioritas). Muncul lagi saat peta diperbesar. */
+function rapikanNama(wadah: HTMLElement | null) {
+  if (!wadah) return;
+  const tabrak = (r: DOMRect, a: DOMRect) => r.left < a.right + 2 && r.right > a.left - 2 && r.top < a.bottom + 1 && r.bottom > a.top - 1;
+  // bulatan penanda toko juga penghalang: nama tidak boleh tertutup penanda toko lain
+  const bulat = [...wadah.querySelectorAll<HTMLElement>('.leaflet-marker-icon > div > span')].map((b) => ({ el: b.closest('.leaflet-marker-icon'), r: b.getBoundingClientRect() }));
+  const ada: DOMRect[] = [];
+  for (const e of wadah.querySelectorAll<HTMLElement>('.ider-nama')) {
+    e.style.visibility = 'visible';
+    const r = e.getBoundingClientRect();
+    if (!r.width) continue;
+    const milik = e.closest('.leaflet-marker-icon');
+    if (ada.some((a) => tabrak(r, a)) || bulat.some((b) => b.el !== milik && tabrak(r, b.r))) e.style.visibility = 'hidden';
+    else ada.push(r);
+  }
+}
 
 export default function Peta({ pilih }: { pilih?: number }) {
   const s = useSettings();
@@ -72,6 +93,9 @@ export default function Peta({ pilih }: { pilih?: number }) {
     map.current = m;
     lapis.current = L.layerGroup().addTo(m);
     m.on('click', () => setSel(undefined));
+    // nama toko disembunyikan saat peta diperkecil supaya tidak bertumpuk
+    const jauh = () => { el.current?.classList.toggle('ider-jauh', m.getZoom() < 13); rapikanNama(el.current); };
+    m.on('zoomend', jauh); jauh();
     return () => { m.remove(); map.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -86,7 +110,9 @@ export default function Peta({ pilih }: { pilih?: number }) {
     const g = lapis.current, m = map.current;
     if (!g || !m) return;
     g.clearLayers();
-    for (const t of tampil) {
+    // toko jadwal hari ini digambar lebih dulu, supaya namanya didahulukan saat nama bertabrakan
+    const urut = [...tampil].sort((a, b) => Number(hariIds.has(b.id)) - Number(hariIds.has(a.id)));
+    for (const t of urut) {
       const mk = L.marker([t.lat, t.lng], { icon: ikon(t, statusToko(t, now), hariIds.has(t.id), t.id === sel, s.accent), keyboard: false, zIndexOffset: t.id === sel ? 1000 : 0 });
       mk.on('click', (e) => { L.DomEvent.stopPropagation(e); setSel(t.id); });
       mk.addTo(g);
@@ -96,9 +122,10 @@ export default function Peta({ pilih }: { pilih?: number }) {
       kunci.current = k;
       const pts: L.LatLngTuple[] = tampil.map((t) => [t.lat, t.lng]);
       if (pos) pts.push([pos.lat, pos.lng]);
-      if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 16 });
+      if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 17 });
       else if (pts.length === 1) m.setView(pts[0], 16);
     }
+    requestAnimationFrame(() => rapikanNama(el.current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tampil, sel, hariIds, filter, q, now, s.accent]);
 
