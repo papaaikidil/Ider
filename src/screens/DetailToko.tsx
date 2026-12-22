@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, hitungUlangToko, jadwalBerikut, siklusToko } from '../lib/db';
-import { hariPendek, jam, nomorWa, rp } from '../lib/format';
+import { hariPendek, nomorWa, rp } from '../lib/format';
 import { labelStatus } from '../lib/status';
-import { useNav } from '../lib/nav';
 import { Field, HeaderBack, Icon, inputCls, Kartu, Pill, TombolKedua, TombolUtama, useBlobUrl } from '../components/ui';
 import { CatatanDanRekaman } from '../components/Riwayat';
 import { DaftarNota, tagihanBulanIni, TombolAksiToko, useNotaToko } from '../components/NotaToko';
@@ -13,11 +12,8 @@ import { ambilFoto } from '../lib/perangkat';
 import { lupakanLampiran, segarkanTokenDrive } from '../lib/drive';
 
 export default function DetailToko({ tokoId }: { tokoId: number }) {
-  const nav = useNav();
   const t = useLiveQuery(() => db.toko.get(tokoId), [tokoId]);
   const notas = useNotaToko(tokoId);
-  const lama = useLiveQuery(() => db.kunjungan.where('tokoId').equals(tokoId).reverse().sortBy('waktu'), [tokoId]);
-  const [lihatLama, setLihatLama] = useState(false);
   const foto = useBlobUrl(t?.foto);
   const [ubah, setUbah] = useState(false);
   const [fotoBaru, setFotoBaru] = useState<Blob | null>(); // undefined = tidak diubah, null = dihapus
@@ -86,26 +82,6 @@ export default function DetailToko({ tokoId }: { tokoId: number }) {
         <DaftarNota tokoId={tokoId} notas={notas} siklus={siklusToko(t)} />
 
         <CatatanDanRekaman tokoId={tokoId} namaToko={t.nama} />
-
-        {(lama?.length ?? 0) > 0 && (
-          <section className="flex flex-col gap-2">
-            <button type="button" onClick={() => setLihatLama(!lihatLama)} aria-expanded={lihatLama} className="flex h-10 items-center justify-between border-0 bg-transparent p-0 text-left">
-              <span className="text-[14px] font-bold text-sub">Riwayat versi lama ({lama!.length})</span>
-              <span className="text-[13px] font-bold text-accent">{lihatLama ? 'Tutup' : 'Lihat'}</span>
-            </button>
-            {lihatLama && (
-              <div className="overflow-hidden rounded-2xl border border-line bg-card">
-                {lama!.map((k, i) => (
-                  <button key={k.id} type="button" onClick={() => nav.buka({ n: 'notaLama', kunjunganId: k.id! })} className={`flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-3 text-left ${i ? 'border-t border-line2' : ''}`}>
-                    <div className="min-w-0"><p className="text-[14px] font-bold">{hariPendek(k.waktu)} · {jam(k.waktu)}</p><p className="truncate text-[12.5px] text-mute">{k.titipanAwal ? 'Titipan pertama' : `Tagihan ${rp(k.tagihan)}`}</p></div>
-                    <Icon n="next" s={18} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
 
         {ubah ? (
           <Kartu className="flex flex-col gap-3">

@@ -47,7 +47,7 @@ export default function Profil() {
   const s = useSettings();
   const nav = useNav();
   const toko = useLiveQuery(() => db.toko.toArray(), []);
-  const data = useLiveQuery(async () => ({ notas: await db.nota.toArray(), kunjungan: await db.kunjungan.toArray(), bayar: await db.bayar.toArray() }), []);
+  const notas = useLiveQuery(() => db.nota.toArray(), []);
   const [galat, setGalat] = useState('');
 
   const gantiFoto = async (sumber: 'kamera' | 'galeri') => {
@@ -55,9 +55,9 @@ export default function Profil() {
     try { const b = await ambilFoto(sumber); if (b) setSettings({ fotoProfil: await keDataUrl(b) }); } catch { setGalat('Foto belum bisa diambil. Izinkan kamera/galeri lalu coba lagi.'); }
   };
 
-  const kej = data ? kejadianOmset(data.notas, data) : [];
-  const omset = totalOmset(data?.notas ?? [], data);
-  const awal = Math.min(...(toko ?? []).map((t) => t.dibuat), ...(data?.notas ?? []).filter((n) => !n.saldoAwal).map((n) => n.dibuat), ...kej.map((k) => k.waktu));
+  const kej = kejadianOmset(notas ?? []);
+  const omset = totalOmset(notas ?? []);
+  const awal = Math.min(...(toko ?? []).map((t) => t.dibuat), ...(notas ?? []).filter((n) => !n.saldoAwal).map((n) => n.dibuat), ...kej.map((k) => k.waktu));
   const aktif = (toko ?? []).filter((t) => t.aktif).length;
   const nonaktif = (toko ?? []).length - aktif;
   const tombol = 'flex h-10 items-center justify-center gap-1.5 rounded-xl border border-edge bg-card px-3.5 text-[13px] font-bold text-ink';

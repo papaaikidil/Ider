@@ -20,18 +20,17 @@ const ringkas = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >=
 export default function Omset() {
   const nav = useNav();
   const notas = useLiveQuery(() => db.nota.toArray(), []);
-  const lama = useLiveQuery(async () => ({ kunjungan: await db.kunjungan.toArray(), bayar: await db.bayar.toArray() }), []);
   const toko = useLiveQuery(() => db.toko.toArray(), []);
   const [p, setP] = useState<Periode>('hari');
   const [ukuran, setUkuran] = useState<Ukuran>('jual');
   const [pilih, setPilih] = useState(0); // indeks periode (0 = sekarang)
   const now = Date.now();
 
-  const kej = useMemo(() => (notas && lama ? kejadianOmset(notas, lama) : []), [notas, lama]);
+  const kej = useMemo(() => (notas ? kejadianOmset(notas) : []), [notas]);
   const def = PERIODE.find((x) => x.k === p)!;
   const jumlah = p === 'tahun' ? Math.max(def.n, new Date(now).getFullYear() - Math.min(new Date(now).getFullYear(), ...kej.map((x) => new Date(x.waktu).getFullYear())) + 1) : def.n;
   const daftar = useMemo(() => ringkasPeriode(kej, p, jumlah, now), [kej, p, jumlah, now]);
-  if (!notas || !lama || !toko) return null;
+  if (!notas || !toko) return null;
 
   const sel = daftar[Math.min(pilih, daftar.length - 1)];
   const sebelum = daftar[Math.min(pilih, daftar.length - 1) + 1];

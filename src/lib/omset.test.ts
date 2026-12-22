@@ -19,11 +19,6 @@ describe('omset: penjualan dan uang masuk', () => {
     const [mingguDepan] = ringkasPeriode(k, 'hari', 1, t(2026, 12, 28));
     expect([mingguDepan.jual, mingguDepan.masuk]).toEqual([0, 50_000]);
   });
-  it('catatan versi lama ikut dihitung', () => {
-    const k = kejadianOmset([], { kunjungan: [{ waktu: t(2026, 11, 5), tagihan: 36_000, dibayar: 20_000, tokoId: 2 }], bayar: [{ waktu: t(2026, 11, 9), jumlah: 5_000, tokoId: 2 }] });
-    const [, nov] = ringkasPeriode(k, 'bulan', 2, now);
-    expect([nov.jual, nov.masuk]).toEqual([36_000, 25_000]);
-  });
 });
 
 describe('omset: batas periode (waktu lokal)', () => {

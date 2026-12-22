@@ -124,7 +124,7 @@ Nota dikirim sebagai **gambar** (Kirim gambar nota / Simpan gambar). Isinya: bag
 
 Label nota (`statusNota` di `src/lib/nota.ts`): Belum ditagih, Lunas, Dicicil, Belum dibayar, Tidak ada yang laku. Nomor nota tidak pernah dipakai ulang, juga setelah nota dihapus.
 
-**Data versi lama** (sebelum v0.4) dipindah otomatis saat aplikasi dibuka: barang di toko jadi satu nota *Belum ditagih*, piutang jadi satu nota *Piutang dari catatan sebelumnya* (jatuh tempo ikut). Kunjungan lama tetap bisa dibaca di halaman toko → *Riwayat versi lama*.
+**Data versi lama** (sebelum v0.4) dipindah otomatis saat aplikasi dibuka: barang di toko jadi satu nota *Belum ditagih*, piutang jadi satu nota *Piutang dari catatan sebelumnya* (jatuh tempo ikut). Kunjungan lama tidak ditampilkan lagi dan tidak dihitung di omset.
 
 ## Beranda: jadwal kunjungan
 
@@ -145,7 +145,7 @@ Hari ini, Peta, Toko, **Profil** (foto, nama, no. HP, alamat, jumlah toko aktif,
 
 Kartu **Omset hari ini** di Beranda → layar **Omset** (`src/screens/Omset.tsx`, hitungan di `src/lib/omset.ts` + tes `omset.test.ts`):
 
-- **Penjualan** = nilai barang laku, dicatat pada hari nota ditagih. **Uang masuk** = pembayaran yang diterima pada harinya (termasuk cicilan dan piutang lama). Catatan versi lama ikut dihitung.
+- **Penjualan** = nilai barang laku, dicatat pada hari nota ditagih. **Uang masuk** = pembayaran yang diterima pada harinya (termasuk cicilan dan piutang lama). Catatan versi lama (sebelum berbasis nota) tidak dihitung.
 - Tab **Harian** (14 hari), **Mingguan** (12 minggu, mulai Senin), **Bulanan** (12 bulan), **Tahunan**. Grafik batang (ketuk batang untuk memilih periode), perbandingan dengan periode sebelumnya, rincian per toko, dan tabel riwayat.
 - Hanya laporan: tidak mengubah angka toko maupun penilaian.
 

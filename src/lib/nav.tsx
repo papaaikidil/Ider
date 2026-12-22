@@ -7,7 +7,6 @@ export type Layar =
   | { n: 'titip'; tokoId: number; notaId?: number } // titip barang baru, atau ubah titipan nota yang belum ditagih
   | { n: 'tagih'; notaId: number } // penagihan di nota yang sama
   | { n: 'nota'; notaId: number; baru?: boolean }
-  | { n: 'notaLama'; kunjunganId: number } // catatan kunjungan versi lama (hanya baca)
   | { n: 'ringkasan'; jenis: 'telat' | 'titip' } // daftar toko dari kartu Beranda
   | { n: 'omset' } // omset hari ini + riwayat harian/mingguan/bulanan/tahunan
   | { n: 'tokoBaru' }

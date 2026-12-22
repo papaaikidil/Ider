@@ -1,7 +1,7 @@
 import { nilaiTitip, sisaNota, type Nota } from './nota';
 
 /*
- * Omset dari nota (dan catatan versi lama), dalam dua ukuran:
+ * Omset dihitung dari nota saja (catatan versi lama tidak ikut), dalam dua ukuran:
  * - Penjualan: nilai barang yang laku, dicatat pada hari penagihan (laku × harga).
  * - Uang masuk: uang yang benar-benar diterima, dicatat pada hari pembayaran (termasuk cicilan).
  * Hanya laporan: tidak mengubah angka toko maupun penilaiannya.
@@ -10,20 +10,12 @@ import { nilaiTitip, sisaNota, type Nota } from './nota';
 export type Periode = 'hari' | 'minggu' | 'bulan' | 'tahun';
 export interface Kejadian { waktu: number; jenis: 'jual' | 'masuk'; nilai: number; tokoId: number }
 
-interface KunjunganLama { waktu: number; tagihan: number; dibayar: number; tokoId: number }
-interface BayarLama { waktu: number; jumlah: number; tokoId: number }
-
-export function kejadianOmset(notas: Nota[], lama: { kunjungan?: KunjunganLama[]; bayar?: BayarLama[] } = {}): Kejadian[] {
+export function kejadianOmset(notas: Nota[]): Kejadian[] {
   const k: Kejadian[] = [];
   for (const n of notas) {
     if (n.status === 'ditagih' && !n.saldoAwal && n.ditagih && n.tagihan > 0) k.push({ waktu: n.ditagih, jenis: 'jual', nilai: n.tagihan, tokoId: n.tokoId });
     for (const p of n.pembayaran) if (p.jumlah > 0) k.push({ waktu: p.waktu, jenis: 'masuk', nilai: p.jumlah, tokoId: n.tokoId });
   }
-  for (const v of lama.kunjungan ?? []) {
-    if (v.tagihan > 0) k.push({ waktu: v.waktu, jenis: 'jual', nilai: v.tagihan, tokoId: v.tokoId });
-    if (v.dibayar > 0) k.push({ waktu: v.waktu, jenis: 'masuk', nilai: v.dibayar, tokoId: v.tokoId });
-  }
-  for (const b of lama.bayar ?? []) if (b.jumlah > 0) k.push({ waktu: b.waktu, jenis: 'masuk', nilai: b.jumlah, tokoId: b.tokoId });
   return k;
 }
 
@@ -31,8 +23,8 @@ export function kejadianOmset(notas: Nota[], lama: { kunjungan?: KunjunganLama[]
  * Tiga angka omset sejak awal: uang yang sudah diterima, sisa tagihan yang belum dibayar toko,
  * dan jumlah keduanya. Titipan yang belum ditagih dipisah karena belum jadi omset.
  */
-export function totalOmset(notas: Nota[], lama: Parameters<typeof kejadianOmset>[1] = {}) {
-  const diterima = kejadianOmset(notas, lama).filter((k) => k.jenis === 'masuk').reduce((a, k) => a + k.nilai, 0);
+export function totalOmset(notas: Nota[]) {
+  const diterima = kejadianOmset(notas).filter((k) => k.jenis === 'masuk').reduce((a, k) => a + k.nilai, 0);
   const belum = notas.reduce((a, n) => a + sisaNota(n), 0);
   const titipan = notas.filter((n) => n.status === 'titip').reduce((a, n) => a + nilaiTitip(n), 0);
   return { keseluruhan: diterima + belum, diterima, belum, titipan };

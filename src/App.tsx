@@ -20,7 +20,6 @@ import Pengaturan from './screens/Pengaturan';
 import TitipBarang from './screens/TitipBarang';
 import TagihNota from './screens/TagihNota';
 import Nota from './screens/Nota';
-import NotaLama from './screens/NotaLama';
 import TokoBaru from './screens/TokoBaru';
 import RingkasanToko from './screens/RingkasanToko';
 import Omset from './screens/Omset';
@@ -116,7 +115,6 @@ export default function App() {
     case 'titip': isi = <TitipBarang key={`${layar.tokoId}-${layar.notaId ?? 'baru'}`} tokoId={layar.tokoId} notaId={layar.notaId} />; break;
     case 'tagih': isi = <TagihNota key={layar.notaId} notaId={layar.notaId} />; break;
     case 'nota': isi = <Nota key={`${layar.notaId}-${layar.baru ? 1 : 0}`} notaId={layar.notaId} baru={layar.baru} />; break;
-    case 'notaLama': isi = <NotaLama key={layar.kunjunganId} kunjunganId={layar.kunjunganId} />; break;
     case 'ringkasan': isi = <RingkasanToko key={layar.jenis} jenis={layar.jenis} />; break;
     case 'omset': isi = <Omset />; break;
     case 'tokoBaru': isi = <TokoBaru />; break;
